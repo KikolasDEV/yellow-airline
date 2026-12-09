@@ -1,6 +1,49 @@
 # Testing
 
+Actualización documental **2026-12-03**, código base `d306b12`.
+Estos comandos son procedimientos; no se han vuelto a ejecutar suites en esta tarea documental.
 Node.js 22. Ejecutar comandos dentro de cada aplicación; no existe runner raíz.
+
+## Validación técnica posterior al relevo (2026-12-03)
+
+**Repetida durante el corte del 2026-12-09/10:** 21 unitarios, 32 integración, 9 E2E,
+lint/build y auditoría runtime sin avisos tras actualizar DOMPurify transitivo a 3.5.1.
+Aceptación remota sin mocks: registro/login de cuenta ficticia, compra test de 102,60 €,
+webhook original/reenvío/expiración POST 200, una sola reserva, asiento/total correctos,
+PDF con DEMO/QR y doble clic/cancelación con expiración Stripe confirmada.
+Conciliación remota autenticada sin pendientes; prueba sin sesión devuelve 401.
+Datos históricos reales respaldados, restaurados y comparados por huellas/secuencias.
+Esto no equivale al login manual de la cuenta antigua ni a observar el cron programado.
+La auditoría completa conserva avisos de herramientas (4 altos y 1 bajo); no afectan al
+resultado runtime limpio y no se aplicaron upgrades mayores ni overrides.
+
+En `web/`: **21 unitarios, 32 integración y 9 E2E**; lint/build satisfactorios.
+Instalación reproducible comprobada con `npm ci`; Prisma 6.19.3 generado.
+Integración sobre PostgreSQL 18 temporal loopback, puerto 55439, base `_test`, solo fixtures.
+Se aplicaron seis migraciones exclusivamente allí; no se migró staging ni producción.
+Los casos nuevos cubren producción+test, claves/modos cruzados, metadata ausente/incompatible,
+histórico NULL test/live, idempotencia antigua, firma/modo de webhook, cancelación y cron.
+E2E comprueba aviso ES/EN móvil/reduced motion y texto DEMO en el PDF descargado.
+El servidor E2E fuerza claves ficticias, conexión loopback inutilizable y VERCEL=0.
+Runtime auditado sin vulnerabilidades. Auditoría completa: cuatro avisos altos en herramientas
+Prisma 6, sin aplicar actualización mayor ni overrides. Suites legacy no repetidas.
+Los resultados históricos siguientes se conservan como referencia, no se suman a los nuevos.
+
+## Resultados anteriores registrados
+
+| App | Unitarios | Integración | E2E |
+| --- | ---: | ---: | ---: |
+| web | 8 | 17 | 8 |
+| client | 4 | — | 4 |
+| server | 8 | — | — |
+
+**49 tests superados** en la validación técnica previa, junto a lint/build de las tres apps y
+auditorías runtime satisfactorias. No se conserva aquí una fecha individual por ejecución;
+es evidencia de la sesión anterior, no un informe recién generado.
+El ensayo local de dump/restore fue con fixtures y preservó huellas/secuencias: **no es backup
+de Railway** ni prueba de importación de datos reales.
+
+Repetir tras cambios de código y antes del lanzamiento. Ver [estado actual](estado-actual.md).
 
 ## web/
 
@@ -11,6 +54,7 @@ npm run test:unit
 npm run build
 npx playwright install chromium
 npm run test:e2e
+npm audit --omit=dev
 ```
 
 - Unitarios: reglas de precios/asientos, totales legacy, validación de pasajeros, CSRF, límites de
@@ -30,6 +74,7 @@ del runbook. Alternativamente, los pasos exactos están automatizados en el job 
 ```powershell
 $env:TEST_DATABASE_URL = 'postgresql://test:local-only@127.0.0.1:5432/yellow_airline_test'
 npm run test:integration
+Remove-Item Env:TEST_DATABASE_URL
 ```
 
 Se ejecutan bloqueos y transacciones reales en PostgreSQL. Solo se mockea el límite del SDK Stripe.
@@ -57,8 +102,23 @@ Para validar server sin modificar dist/ versionado:
 
 El job web instala con npm ci, ejecuta lint/unitarios, migra PostgreSQL local de CI, prueba
 integración, build, E2E y auditoría runtime. Los jobs legacy siguen activos durante la transición.
+El trigger local actual contempla **PR y push contra main**; su ejecución remota no está verificada.
+Una ejecución local o un push satisfactorio no demuestran que los jobs remotos hayan pasado.
+Se conserva el aviso de herramientas Prisma 6 descrito en
+[dependencias del runbook](migration-to-vercel.md#dependencias); no aplicar upgrade mayor ciego.
 
 ## Validación manual obligatoria
 
 Una compra Stripe sandbox real, entrega/reenvío del webhook, cancelación/expiración, PDF y
-restauración de datos deben pasar antes del cambio. Seguir `docs/migration-to-vercel.md`.
+restauración de datos deben pasar antes del cambio. Seguir
+[el runbook](migration-to-vercel.md) y registrar evidencias sin PII.
+También verificar health 200, login histórico autorizado, cron/alertas y ausencia de llamadas
+a Railway. La última evidencia remota no cumple aún estos criterios.
+
+## Aceptación aún pendiente
+
+La separación `STRIPE_MODE`, el aviso de demo y ambos triggers CI están implementados
+localmente y desplegados en el corte. La aceptación sandbox, webhook/reenvío, conciliación
+autenticada y backup/restauración reales ya se verificaron. Falta CI remota, login histórico manual
+y observación de cron programado/alertas.
+Plan de ejecución: [próximos pasos](../proximos-pasos.md).

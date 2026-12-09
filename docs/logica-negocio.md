@@ -1,132 +1,113 @@
-# Lógica de Negocio
+# Lógica de negocio
 
-> Contrato histórico con notas de la aplicación unificada. Para el cambio operativo,
-> ver [migration-to-vercel.md](migration-to-vercel.md).
+Contrato de **web/** en `d306b12`, documentado el **2026-12-03**.
+Las diferencias legacy están señaladas; no confundir implementación con despliegue.
 
-## Objetivo
+## Entidades y precios
 
-Describir las reglas funcionales reales del proyecto en su estado actual.
+User identifica al propietario. Flight aporta ruta, salida, capacidad y precio base.
+CheckoutOrder guarda el compromiso inmutable de una compra. Booking conserva el historial pagado.
+FlightSeat excluye números duplicados por vuelo. Esquema: `web/prisma/schema.prisma`.
 
-## Entidades principales
+- El servidor es la fuente de verdad del precio; no acepta un total calculado por el cliente.
+- Precio unitario: `basePrice × (1 + occupancyRate) × urgencyFactor`, redondeado a dos decimales.
+- La ocupación usada para pricing proviene de adultos/niños de reservas PAID.
+- Urgencia según horas hasta salida: ≤24 h: 1,4; ≤72 h: 1,25; ≤7 días: 1,15;
+  ≤14 días: 1,08; resto: 1.
+- Disponibilidad sí descuenta además pedidos activos `CREATING`, `OPEN`, `REVIEW`.
+- Dos primeras filas: suplemento de **18 € por asiento**; mapa generado según capacidad.
+- CheckoutOrder persiste `unitAmount`, `seatAmount`, `amountTotal` en céntimos y moneda `eur`.
+  Total: `unitAmount × (adults + children) + seatAmount`.
+- `Booking.finalPrice` sigue siendo el precio **unitario** en euros. `totalAmount` es el
+  total nuevo en céntimos. Para una reserva legacy sin total, derivar el total del unitario
+  por adultos+niños; no reinterpretarlo como total ni aplicar suplementos retroactivos.
 
-### Usuario
+Fuentes: `web/src/lib/pricing.ts`, `web/src/lib/seats.ts` y servicio de pagos.
 
-- nombre
-- email
-- pasaporte
-- password hash
-- `isVip`
+## Búsqueda y viajeros
 
-### Vuelo
+- Búsqueda por origen/destino y fecha; resultados ordenados por salida.
+- El checkout rechaza vuelos cuya salida esté a una hora o menos.
+- Producto de solo ida; ida/vuelta requiere dos compras.
+- Entre 1 y 9 adultos; niños/infantes no negativos; máximo **9 viajeros en total**.
+- Los infantes no ocupan asiento, requieren adulto y no pueden superar el número de adultos.
+- Cada adulto/niño necesita un asiento; cantidad exacta y sin duplicados.
+- El servidor comprueba número y existencia de asiento según la capacidad, no solo formato.
+- No alterar fechas de vuelos históricos reservados para fabricar catálogo futuro.
 
-- origen
-- destino
-- hora de salida
-- precio base
-- precio final
-- capacidad
-- plazas disponibles
+## Capacidad, concurrencia y duplicados
 
-### Reserva
+- Las reservas PAID consumen adultos+niños; infantes no consumen plazas.
+- En Next.js también consumen capacidad las retenciones CREATING/OPEN/REVIEW.
+- Cada mutación de capacidad/asientos bloquea la fila Flight con `FOR UPDATE` dentro de
+  transacción. La clave FlightSeat por vuelo/número impide asignación doble.
+- Se respetan asientos explícitos de reservas históricas; no inventar números para datos antiguos.
+  Donde no existen se presenta asignación pendiente.
+- Existe una restricción de Booking por usuario/vuelo. Una compra abierta del mismo
+  usuario/vuelo se reanuda con su snapshot, aunque el nuevo clic envíe otra selección.
+- Un pedido REVIEW no dispara otro pago: exige investigación del operador.
+- No activar a la vez checkout Express y Next sobre el inventario final.
 
-- usuario
-- vuelo
-- adultos
-- niños
-- infantes
-- precio base y final
-- moneda
-- estado
-- referencia
-- stripe session id
+## Ciclo de compra Next.js
 
-## Reglas principales
+1. Validar usuario, origen, flags, payload, vuelo, capacidad y asientos.
+2. Persistir CheckoutOrder CREATING y FlightSeat antes de la llamada externa.
+3. Crear Stripe Checkout con clave de idempotencia `checkout:<orderId>` y metadata
+   `app=yellow-airline-web`, `environment`, `orderId`, `stripeMode` para pedidos nuevos.
+4. Registrar sesión y estado OPEN sin sobrescribir una confirmación que llegó antes.
+5. Webhook firmado, consulta de sesión o conciliación sincronizan con Stripe.
+6. Para confirmar: modo `payment`, pago `paid`, total, moneda, entorno, metadata,
+   identidad de pedido/sesión y capacidad deben ser coherentes.
+7. Crear una sola Booking PAID con total/asientos inmutables y referencia aleatoria.
+8. Pago inconsistente, duplicado o posterior a expiración lleva a REVIEW y requiere conciliación.
 
-### 1. Búsqueda de vuelos
+### Expiración, timeout y cancelación
 
-- Se puede buscar por origen y destino.
-- Los resultados se ordenan por salida ascendente.
-- El backend devuelve datos enriquecidos: `basePrice`, `finalPrice`, `availableSeats`, `occupancyRate`, `urgencyFactor`.
+La fecha local orienta la conciliación, pero **nunca libera por sí sola** capacidad.
+Una cancelación solicita/verifica expiración Stripe. Solo una sesión confirmada `expired`
+y no pagada permite borrar la retención y pasar a EXPIRED.
+Una creación con timeout es ambigua: reusar idempotencia o conciliar, no generar otro cobro.
+Sesiones desconocidas fallan de forma cerrada; no adoptar una sesión ajena ni soltar plazas.
 
-### 2. Pricing dinámico
+### Entorno y modo de pago
 
-El precio final no es fijo. Depende de:
+El código local requiere **`STRIPE_MODE=test|live`**, independiente de APP_ENV.
+Producción+test está permitido; live solo en producción, nunca para esta demo pública.
+Las claves, livemode y metadata deben coincidir con el modo persistido del pedido.
+Los pedidos previos con `stripeMode=NULL` conservan producción=live/resto=test y pueden
+tener la metadata original sin modo. No se reclasifican con la configuración actual.
+Cancelar, reanudar y conciliar exige entorno y modo compatibles antes de contactar Stripe.
+La sexta migración es aditiva y se aplicó a la base definitiva durante el corte autorizado.
 
-- precio base
-- ocupación
-- cercanía temporal de la salida
+## Identidad, propiedad y seguridad
 
-La fuente de verdad del pricing es el backend.
+- Email único, contraseñas bcrypt y sesión Next JWT en cookie HttpOnly.
+- Solo el usuario autenticado propietario consulta o cancela su compra y lista sus reservas.
+- `/success?session_id=...` no prueba pago: la UI consulta estado verificado.
+- `APP_URL` es el origen confiable para mutaciones/retornos, no el Host recibido.
+- Firma Stripe sobre cuerpo original; webhook accesible sin eliminar validación.
+- Eventos Next se separan de legacy por metadata; los contratos no son intercambiables.
+- PDF/QR usa referencia, no credenciales ni datos de autenticación; documento de demo.
 
-### 3. Capacidad
+## Mantenimiento y revisión
 
-- adultos ocupan asiento
-- niños ocupan asiento
-- infantes no ocupan asiento
+- Checkout necesita `WRITES_ENABLED`, `PAYMENTS_ENABLED` y `SETTLEMENTS_ENABLED`.
+- Mantenimiento habitual bloquea escrituras/compras, manteniendo confirmaciones para
+  pagos ya iniciados. Un snapshot final sí pausa **todos** los escritores.
+- REVIEW requiere contrastar Stripe, pedido, reserva, capacidad e historial. No borrar el
+  pedido ni repetir el cobro como reparación; puede necesitar devolución/corrección auditada.
+- Cron y script de conciliación ayudan a resolver compras, no sustituyen webhook ni alertas.
 
-Solo las reservas `PAID` cuentan para capacidad real.
+## Diferencias del legacy
 
-En Next.js también se descuentan compras CREATING/OPEN/REVIEW. Las retenciones no se liberan
-por tiempo local sino por expiración confirmada en Stripe. Las mutaciones se serializan mediante
-bloqueo de fila del vuelo en PostgreSQL.
+React conserva su contrato de token en frontend; Next usa cookie y audiencia propia.
+Express no comprende las retenciones CheckoutOrder/FlightSeat: su capacidad histórica
+se basa en Booking PAID. Por eso un rollback a legacy exige cerrar retenciones y comprobar
+compatibilidad de campos nuevos antes de reabrir compras.
 
-### 4. Duplicidad
+El legacy tiene controles `LEGACY_WRITES_ENABLED`, `LEGACY_WEBHOOK_ENABLED` y
+`FLIGHT_ADMIN_TOKEN`; no son prueba de que estén configurados remotamente.
+Conservar sus migraciones históricas, pero crear las nuevas solo en `web/`.
 
-Un usuario no puede reservar el mismo vuelo dos veces.
-
-Next.js reanuda la compra abierta de ese usuario/vuelo en lugar de crear otro cobro. Los pagos
-inconsistentes se guardan en REVIEW para conciliación del operador.
-
-### 5. Registro y login
-
-- email único
-- contraseña almacenada con hash
-- login devuelve JWT válido
-
-### 6. Reserva
-
-Flujo real:
-
-1. usuario autenticado elige vuelo
-2. selecciona pasajeros y asientos
-3. backend valida duplicados y capacidad
-4. backend crea Stripe Checkout Session
-5. usuario paga en Stripe
-6. Stripe llama al webhook
-7. backend crea reserva `PAID`
-
-### 7. Boarding pass
-
-Las reservas pagadas pueden descargar un PDF con:
-
-- referencia
-- ruta
-- salida
-- pasajeros
-- precio pagado
-- QR
-
-El QR debe usar una referencia segura y no datos sensibles.
-
-## Qué hace cada capa
-
-### Frontend
-
-- muestra datos
-- captura inputs
-- guía el flujo de búsqueda y reserva
-
-### Backend
-
-- valida reglas
-- calcula pricing
-- controla capacidad
-- crea checkout sessions
-- persiste reservas tras webhook
-
-### Base de datos
-
-- usuarios
-- vuelos
-- reservas
-- constraints de integridad
+Operación y recuperación: [runbook](migration-to-vercel.md).
+Trabajo futuro: [próximos pasos](../proximos-pasos.md).

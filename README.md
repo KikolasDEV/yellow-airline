@@ -1,200 +1,135 @@
 # Yellow Airline
 
-> **Migración a Next.js:** la aplicación unificada está en [`web/`](web/README.md).
-> El traslado productivo requiere acciones manuales. Seguir
-> [`docs/migration-to-vercel.md`](docs/migration-to-vercel.md) antes de cambiar Vercel, Railway,
-> PostgreSQL o Stripe. `client/` y `server/` se conservan durante la transición.
+Aplicación full stack de **portfolio** para buscar vuelos, elegir pasajeros/asientos,
+simular una compra con Stripe y consultar reservas con PDF/QR.
+No es una aerolínea ni emite billetes reales.
 
-<p>
-  <strong>Aplicación full stack de reservas de vuelos con búsqueda interactiva, autenticación, pagos con Stripe y despliegue real en producción.</strong>
-</p>
+> **Estado al 2026-12-10:** demo publicada en la URL nueva, health 200, datos históricos
+> respaldados/restaurados y compra sandbox real verificada con webhook/reenvío y PDF.
+> Legacy permanece conservado y con escrituras/webhook pausados. Falta aceptación manual
+> del login histórico y observación antes de autorizar su retirada.
 
-<p align="center">
-  <a href="https://yellow-airline.vercel.app">Ver demo</a>
-</p>
+## Destino y transición
 
-## 🌐 Demo
+- **Demo pública:** https://yellow-airline-next.vercel.app/ — Next.js en Vercel,
+  Prisma Postgres definitivo `yellow-airline-demo` (Free/París) y Stripe sandbox.
+- **Pagos:** demo sin cobros reales. La separación `APP_ENV=production` /
+  `STRIPE_MODE=test` está desplegada, con aviso explícito de demo y seis migraciones aplicadas.
+- **Datos antiguos:** 1 usuario, 8 vuelos y 1 reserva pagada conservados, con respaldo cifrado,
+  restauración y huellas verificadas. Se añadieron 8 vuelos futuros y fixtures de aceptación.
+- **Legacy:** React/Vite en Vercel y Express/Postgres en Railway se conservan para recuperación;
+  la API antigua no admite nuevas escrituras ni confirmaciones.
 
-- Frontend: `https://yellow-airline.vercel.app`
-- Backend: `https://yellow-airline-production.up.railway.app`
+Referencias legacy, no son la demo actual:
+https://yellow-airline.vercel.app y https://yellow-airline-production.up.railway.app.
+No son el destino final recomendado.
 
-## 🚀 Lo Más Relevante
+## Qué incluye el código
 
-- Búsqueda de vuelos por origen, destino y fecha.
-- Calendario interactivo con resultados rápidos y reservas desde la propia búsqueda.
-- Registro, login y persistencia de sesión con JWT.
-- Flujo VIP dedicado.
-- Selección de pasajeros y asientos antes del pago.
-- Integración con Stripe Checkout y webhook.
-- Panel `My Bookings` con boarding pass en PDF y QR.
-- Soporte bilingüe `es/en` y tema claro/oscuro.
-- Despliegue separado en Vercel y Railway.
+- Búsqueda por ruta/fecha, calendario e inventario con precios dinámicos.
+- Registro/login y experiencia VIP; en Next.js, sesión con cookie HttpOnly.
+- Viajes de solo ida, pasajeros y mapa de asientos según capacidad.
+- Checkout persistido e idempotente, retenciones, bloqueo transaccional y webhook firmado.
+- Estado de compra verificado y reservas propias; PDF con QR.
+- Español/inglés, tema claro/oscuro y UI responsive.
+- Pruebas unitarias, integración PostgreSQL, E2E, CI y releases por componente.
 
-## 🧰 Stack
+La aceptación remota comprobó registro/login nuevos, compra test de 102,60 €, asiento 3A,
+webhook original/reenvío 200 sin duplicados, cancelación/expiración y PDF con aviso/QR.
+Los PDF y la experiencia de pago son de demostración. La prueba manual de cuenta antigua
+sigue pendiente; no se han usado ni solicitado sus credenciales.
 
-### 🔹 Frontend
+## Estructura y stack
 
-![React](https://img.shields.io/badge/React_19-20232A?style=for-the-badge&logo=react&logoColor=61DAFB)
-![Vite](https://img.shields.io/badge/Vite_8-646CFF?style=for-the-badge&logo=vite&logoColor=FFD62E)
-![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?style=for-the-badge&logo=typescript&logoColor=white)
-![TailwindCSS](https://img.shields.io/badge/TailwindCSS_4-0EA5E9?style=for-the-badge&logo=tailwindcss&logoColor=white)
-![Framer Motion](https://img.shields.io/badge/Framer_Motion-black?style=for-the-badge&logo=framer&logoColor=blue)
-![i18next](https://img.shields.io/badge/i18next-26AAE1?style=for-the-badge&logo=i18next&logoColor=white)
-![React Hook Form](https://img.shields.io/badge/React_Hook_Form-EC5990?style=for-the-badge&logo=reacthookform&logoColor=white)
-![Zod](https://img.shields.io/badge/Zod-3E67B1?style=for-the-badge&logo=zod&logoColor=white)
-![Vitest](https://img.shields.io/badge/Vitest-6E9F18?style=for-the-badge&logo=vitest&logoColor=white)
-![Playwright](https://img.shields.io/badge/Playwright-2EAD33?style=for-the-badge&logo=playwright&logoColor=white)
+| Aplicación | Stack principal | Función |
+| --- | --- | --- |
+| [`web/`](web/README.md) | Next.js 16.4.6, React 19.2.4, TypeScript, Tailwind 4, Prisma 6.19.3 | Aplicación unificada y desarrollo principal |
+| [`client/`](client/README.md) | React 19, Vite 8, TypeScript | Frontend legacy, versión 1.4.1 |
+| [`server/`](server/README.md) | Express 5, TypeScript, Prisma 6.19.3 | API legacy, versión 1.3.0 |
+| [`docs/`](docs/README.md) | Documentación funcional, histórica y operativa | Contexto y procedimientos |
 
-### 🔹 Backend
+Las tres aplicaciones son independientes: no hay workspace npm ni instalación raíz.
+`web/` tiene versión **0.1.0**, usa Node **22.x** y no necesita ejecutar `client/` ni `server/`.
+Stripe, bcrypt/JWT, i18next, jsPDF/QR, Vitest y Playwright completan la solución.
 
-![Node.js](https://img.shields.io/badge/Node.js-339933?style=for-the-badge&logo=nodedotjs&logoColor=white)
-![Express](https://img.shields.io/badge/Express_5-000000?style=for-the-badge&logo=express&logoColor=white)
-![Prisma](https://img.shields.io/badge/Prisma-2D3748?style=for-the-badge&logo=prisma&logoColor=white)
-![PostgreSQL](https://img.shields.io/badge/PostgreSQL-336791?style=for-the-badge&logo=postgresql&logoColor=white)
-![JWT](https://img.shields.io/badge/JWT-000000?style=for-the-badge&logo=jsonwebtokens&logoColor=white)
-![bcrypt](https://img.shields.io/badge/bcrypt-121212?style=for-the-badge)
-![Stripe](https://img.shields.io/badge/Stripe-635BFF?style=for-the-badge&logo=stripe&logoColor=white)
-![Vitest](https://img.shields.io/badge/Vitest-6E9F18?style=for-the-badge&logo=vitest&logoColor=white)
+## Arranque local de la aplicación principal
 
-### 🔹 DevOps y Calidad
+1. Usar Node.js 22.
+2. Entrar en `web/` e instalar con su lockfile:
 
-![GitHub Actions](https://img.shields.io/badge/GitHub_Actions-2088FF?style=for-the-badge&logo=githubactions&logoColor=white)
-![Vercel](https://img.shields.io/badge/Vercel-000000?style=for-the-badge&logo=vercel&logoColor=white)
-![Railway](https://img.shields.io/badge/Railway-0B0D0E?style=for-the-badge&logo=railway&logoColor=white)
-![ESLint](https://img.shields.io/badge/ESLint-4B32C3?style=for-the-badge&logo=eslint&logoColor=white)
-![Release Please](https://img.shields.io/badge/Release_Please-4285F4?style=for-the-badge&logo=googlecloud&logoColor=white)
+   ```powershell
+   cd web
+   npm ci
+   ```
 
-## 🤖 Desarrollo Asistido por IA
+3. Crear privadamente `.env.local` a partir de `.env.example`, con PostgreSQL **local aislado**,
+   Stripe test y secretos propios. Configurar `APP_ENV=development`, `STRIPE_MODE=test`, `APP_URL` y conexiones
+   pooled/directa a la misma base; nunca copiar credenciales productivas.
+4. Validar y preparar **solo esa base local**, tras confirmar el destino:
 
-Gran parte del desarrollo de Yellow Airline se ha realizado con asistencia de IA usando `OpenCode`, aprovechando flujos de trabajo con agentes, skills y herramientas conectadas para acelerar tareas de implementación, revisión, documentación y automatización.
+   ```powershell
+   npm run check:env
+   $env:MIGRATION_APPROVED = 'true'
+   npm run db:migrate:deploy
+   npm run db:verify
+   npm run dev
+   ```
 
-La IA se ha utilizado como apoyo de ingeniería, no como sustituto del criterio técnico. La arquitectura, las decisiones de integración, la validación de cambios, el despliegue y la resolución de incidencias se han revisado y ajustado manualmente durante el proceso.
+La aplicación local usa normalmente `http://localhost:3000`.
+Los flags de escrituras, pagos y confirmaciones empiezan en `false`; activarlos deliberadamente
+solo con el entorno test preparado. Sin vuelos, crear catálogo demo únicamente mediante el
+procedimiento no productivo protegido del [runbook](docs/migration-to-vercel.md).
+No hay migraciones ni seeds en el build.
 
-## 🏗️ Arquitectura
+**No ejecutar esta receta contra una base remota.** Staging y producción requieren destino
+y operación aprobados, respaldo cuando corresponda y el runbook completo.
 
-```text
-yellow-airline/
-  client/   SPA en React + Vite
-  server/   API REST en Express + Prisma
-  web/      aplicación unificada Next.js para Vercel
-  docs/     documentación funcional y operativa
+## Calidad
+
+Dentro de `web/`:
+
+```powershell
+npm run lint
+npm run test:unit
+npm run build
+npm run test:e2e
+npm audit --omit=dev
 ```
 
-## ✨ Funcionalidades
+Integración: `npm run test:integration`, con `TEST_DATABASE_URL` explícita hacia PostgreSQL
+loopback y nombre de base terminado en `_test`.
+Ver [testing](docs/testing.md) para instalación del navegador, comandos y límites.
 
-- Buscar vuelos por origen, destino y fecha.
-- Consultar tarifas con precio base, precio final y disponibilidad.
-- Registrarse e iniciar sesión.
-- Acceder a una experiencia VIP dedicada.
-- Seleccionar pasajeros y asientos antes de pagar.
-- Iniciar checkout con Stripe.
-- Persistir reservas tras `checkout.session.completed`.
-- Consultar reservas propias desde `My Bookings`.
-- Descargar boarding pass en PDF con QR.
+Validación local de `web/` repetida el 2026-12-09/10: **21 unitarios, 32 de integración y 9 E2E**,
+lint/build y auditoría runtime sin vulnerabilidades. No se repitieron las suites legacy.
+Los E2E siguen usando mocks; la evidencia remota real está separada en `docs/estado-actual.md`.
+CI declara PR y push a `main`; su ejecución remota sigue sin verificarse.
 
-## 🔄 Flujo Principal
+## Evolución y desarrollo asistido
 
-```text
-Home -> Buscar vuelo -> Reservar -> Personalizar -> Stripe Checkout
--> Webhook -> Reserva PAID -> My Bookings -> Boarding pass PDF
-```
+El proyecto empezó en marzo de 2026 con Express/React, añadió PostgreSQL, autenticación,
+reservas, Stripe y despliegue separado en abril, comenzó Next.js también en abril y reforzó
+la migración y seguridad en noviembre. En diciembre se prepararon recursos y migraciones
+de staging, sin completar todavía el cambio.
 
-## ⚙️ Puesta En Marcha Local
+Se ha desarrollado con asistencia de IA y revisión humana para implementación, documentación,
+pruebas y automatización. Las decisiones y los resultados deben justificarse con código,
+tests y evidencia de proveedores, no solo con respuestas de un asistente.
 
-### 1. Instalar dependencias
+## Documentación y continuación
 
-```bash
-cd client && npm install
-cd server && npm install
-```
+Para una nueva sesión: **[AGENTS.md](AGENTS.md) → este README →
+[estado actual](docs/estado-actual.md) → [proximos-pasos.md](proximos-pasos.md)**.
 
-### 2. Variables de entorno
+- [Índice documental](docs/README.md)
+- [Historia desde el primer commit](docs/historial-proyecto.md)
+- [Arquitectura](docs/arquitectura.md), [producto](docs/PRD.md) y [reglas](docs/logica-negocio.md)
+- [Runbook de migración, operación y rollback](docs/migration-to-vercel.md)
+- [Staging](docs/vercel-staging-web.md) y [checklist](docs/vercel-staging-checklist.md)
+- [Versiones y releases](docs/versionado.md)
+- [Despliegue legacy: referencia histórica](docs/deploy-guide.md)
 
-#### Backend: `server/.env`
-
-- `DATABASE_URL`
-- `JWT_SECRET`
-- `CLIENT_URL`
-- `STRIPE_SECRET_KEY`
-- `STRIPE_WEBHOOK_SECRET`
-
-#### Frontend: `client/.env.local`
-
-- `VITE_API_URL`
-- `VITE_STRIPE_PUBLISHABLE_KEY`
-
-### 3. Base de datos y seed
-
-```bash
-cd server && npm run db:seed
-```
-
-> Los seeds están protegidos y son no destructivos. Solo para entornos no productivos con
-> `APP_ENV` explícito y `ALLOW_DEMO_SEED=true`. Nunca son un procedimiento de migración.
-
-### 4. Ejecutar el proyecto
-
-En dos terminales distintas:
-
-```bash
-cd server && npm run dev
-cd client && npm run dev
-```
-
-### URLs locales
-
-- Frontend: `http://localhost:5173`
-- Backend: `http://localhost:5000`
-
-## 🧪 Comandos Útiles
-
-### Frontend
-
-```bash
-cd client && npm run dev
-cd client && npm run lint
-cd client && npm run build
-cd client && npm run test:unit
-cd client && npm run test:e2e
-```
-
-### Backend
-
-```bash
-cd server && npm run dev
-cd server && npm run build
-cd server && npm run test:unit
-cd server && npm run db:deploy
-cd server && npm run db:seed
-```
-
-## ✅ Calidad y CI
-
-El repositorio incluye:
-
-- lint y build en frontend y backend
-- unit tests con Vitest
-- E2E frontend con Playwright
-- CI en PRs hacia `main`
-- workflow de seguridad
-- release automation con Release Please por componente
-
-## 🚢 Despliegue
-
-- `client/` en Vercel
-- `server/` en Railway
-
-La guía completa está en `docs/deploy-guide.md`.
-
-## 📚 Documentación
-
-- `docs/PRD.md`
-- `docs/logica-negocio.md`
-- `docs/testing.md`
-- `docs/versionado.md`
-- `docs/deploy-guide.md`
-- `docs/migration-to-vercel.md` — procedimiento vigente del traslado, operación y rollback
-
-## 📌 Resumen
-
-Yellow Airline reúne búsqueda, reserva, pago, post-compra y despliegue real en una misma base de código, con frontend y backend claramente separados y documentación operativa para entender el proyecto rápido.
+El despliegue se hizo desde cambios locales, sin commit ni push. La futura limpieza
+Railway/Vercel legacy está integrada en `proximos-pasos.md`.
+No retirar recursos ni borrar las aplicaciones antiguas antes de conservar los datos,
+conciliar pagos y verificar el corte.

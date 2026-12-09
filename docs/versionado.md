@@ -1,72 +1,69 @@
-# Versionado y Releases
+# Versionado, CI y releases
 
-## Aplicación unificada
+Inspección documental del **2026-12-03**, base `d306b12`.
 
-`web/` tiene Release Please independiente mediante `release-please-web-config.json` y
-`.release-please-manifest-web.json`. Los releases legacy se conservan durante la transición.
-No eliminar sus historiales/tags hasta completar y verificar el cambio productivo.
+## Versiones declaradas
 
-## Objetivo
+| Aplicación | package.json | Manifest Release Please |
+| --- | --- | --- |
+| web | 0.1.0 | `.release-please-manifest-web.json` |
+| client legacy | 1.4.1 | `.release-please-manifest-client.json` |
+| server legacy | 1.3.0 | `.release-please-manifest-server.json` |
 
-Automatizar versionado y changelogs sin editar versiones manualmente en cada release.
+No usar el tag de versión más alta como sustituto del estado de `package.json`.
+Los tags `client-1.5.0` y `client-1.6.0` permanecen, aunque sus cambios se revirtieron.
+Se conserva el historial y los changelogs; no borrar ni mover tags.
 
-## Estrategia actual
+`web/` tiene configuración independiente desde `a5f0b6e`. Su 0.1.0 no implica que exista
+un deployment verificado. Las versiones de dependencias y aplicación son conceptos distintos.
 
-El repositorio usa `release-please` con separación por componente:
+## Automatización existente
 
-- `client`
-- `server`
-- `web`
+- [CI](../.github/workflows/ci.yml): `pull_request` y `push` contra `main`. Jobs `web`, `client`,
+  `server`; Node 22, instalaciones con lockfile y comprobaciones por aplicación.
+- [Release Please](../.github/workflows/release-please.yml): push a `main` y
+  `workflow_dispatch`, con jobs por componente.
+- [Workflows](../.github/workflows/): también contienen revisión de seguridad.
+  No confundirla con la ejecución completa de CI.
+- Configuraciones `release-please-web-config.json`, `release-please-client-config.json` y
+  `release-please-server-config.json`, junto a sus manifests.
 
-## Estado actual
+La continuación técnica local del 2026-12-03 añadió CI en push y STRIPE_MODE=test al job web.
+El YAML se comprobó localmente; no se ha hecho push ni verificado una ejecución remota.
+Un push también puede disparar releases y despliegues del proveedor.
 
-- `client`: `1.3.0`
-- `server`: `1.3.0`
+## Flujo recomendado
 
-## Workflow
+1. Implementar en rama y abrir PR a `main`.
+2. Exigir CI satisfactoria, en especial el job `web`.
+3. Integrar cambios; Release Please evalúa commits liberables.
+4. Revisar y fusionar la PR de release para actualizar versión/changelog/tag.
+5. Verificar por separado el despliegue, variables, datos y webhook.
 
-1. Se desarrolla en una rama de feature.
-2. Se abre PR contra `main`.
-3. La CI valida calidad.
-4. Se mergea a `main`.
-5. `Release Please` evalúa cambios liberables.
-6. Crea o actualiza PRs de release por componente.
-7. Al mergear esas PRs, se actualizan versión, changelog y tag.
-
-## Archivos clave
-
-- `.github/workflows/release-please.yml`
-- `release-please-client-config.json`
-- `release-please-server-config.json`
-- `.release-please-manifest-client.json`
-- `.release-please-manifest-server.json`
+Si se opta por push directo, ejecutar validaciones locales y verificar CI remota antes de asumir
+protección automática. No hacer push incidental.
+Release Please crea PRs de release aunque el flujo de desarrollo no exija siempre una PR.
 
 ## Conventional Commits
 
-Tipos recomendados:
-
-- `feat:` nueva funcionalidad
-- `fix:` corrección de bug
-- `docs:` documentación
-- `refactor:` refactor interno
-- `test:` testing
-- `ci:` automatización
-- `chore:` mantenimiento
-
+Usar `feat:`, `fix:`, `docs:`, `refactor:`, `test:`, `ci:` o `chore:` según el cambio.
 Ejemplos:
 
 ```text
-feat: add quick booking from search results
-fix: improve production deploy scripts
-docs: refresh project documentation
+feat(web): separate Stripe mode from application environment
+test(web): reject cross-mode checkout events
+docs: update deployment handoff
 ```
 
-## Release notes con IA
+Son ejemplos futuros, no cambios ya realizados. Evitar edición manual de versiones salvo
+excepción documentada y coherente con lockfile/manifests.
 
-Si existe `GEMINI_API_KEY`, el workflow puede reescribir notas de release en castellano con un formato más presentable.
+## Notas asistidas e historia
 
-## Recomendación operativa
+Los jobs legacy pueden generar notas en castellano con Gemini si existe `GEMINI_API_KEY`.
+No es necesario exponer ni crear ese secreto para documentar o ejecutar localmente la app.
+Ver [historial](historial-proyecto.md) para las iteraciones y reversiones.
+Changelogs: [client](../client/CHANGELOG.md) y [server](../server/CHANGELOG.md).
 
-- No editar versiones manualmente salvo excepción.
-- Usar Conventional Commits.
-- Dejar que Release Please genere las PRs de release.
+La futura retirada de legacy eliminará solo sus jobs/configuraciones exclusivos tras el corte,
+preservando la historia; no se ha ejecutado todavía.

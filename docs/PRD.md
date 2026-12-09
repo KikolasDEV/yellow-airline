@@ -1,94 +1,80 @@
-# PRD
+# PRD — Yellow Airline
 
-## Resumen
+Actualización **2026-12-03**. Alcance de código referido a `d306b12`;
+publicación y evidencias en [estado actual](estado-actual.md).
 
-Yellow Airline es una aplicación web de reservas de vuelos con una experiencia visual cuidada y un flujo completo desde búsqueda hasta reserva pagada. El proyecto está planteado como producto de portfolio, pero modela piezas reales de una aplicación comercial: autenticación, pricing dinámico, Stripe Checkout, webhook, reservas persistidas y panel personal.
+## Producto y objetivo
 
-## Objetivo del producto
-
-Ofrecer una experiencia clara para:
-
-- descubrir vuelos disponibles
-- registrarse e iniciar sesión
-- reservar con confianza
-- completar el pago en Stripe
-- consultar reservas posteriores a la compra
+Demo de portfolio que modela una reserva de vuelo: búsqueda, autenticación, pasajeros,
+asientos, checkout sandbox, confirmación persistida y consulta con PDF/QR.
+Permite enseñar producto, interfaz, reglas de dominio, concurrencia, seguridad y operación.
+No ofrece transporte, no cobra dinero real y no emite documentación válida para viajar.
 
 ## Usuario objetivo
 
-- Usuario que quiere encontrar y reservar un vuelo rápidamente.
-- Usuario autenticado que necesita revisar sus viajes.
-- Usuario atraído por una capa VIP de marca y experiencia.
+- Visitante del portfolio que explora el catálogo y la experiencia de compra.
+- Usuario registrado que simula una reserva y consulta únicamente sus viajes.
+- Operador del proyecto que valida datos, eventos y funcionamiento de la demo.
 
-## Alcance actual
+La capa VIP es parte de la experiencia de marca, no una suscripción comercial.
+No existe una consola administrativa completa de producto.
 
-El producto hoy permite:
+## Estado y alcance
 
-- búsqueda por origen y destino
-- calendario de fechas con resultados rápidos
-- listado de vuelos con precio y disponibilidad
-- registro e inicio de sesión
-- acceso a experiencia VIP
-- selección de pasajeros y asientos
-- inicio de pago con Stripe Checkout
-- creación de reserva tras webhook
-- consulta de `My Bookings`
-- descarga de boarding pass en PDF con QR
-- soporte `es/en`
-- tema claro y oscuro
+| Área | Implementado en web/ | Pendiente operativo/producto |
+| --- | --- | --- |
+| Descubrimiento | Ruta/fecha, calendario, disponibilidad y sugerencias sobre inventario | Catálogo futuro en el destino |
+| Sesión | Registro/login, cookie HttpOnly, consulta/logout | Validación remota y login histórico tras traslado |
+| Compra | Pasajeros/asientos, snapshot de precios, idempotencia y capacidad bloqueada | Compra sandbox completa en la URL final |
+| Confirmación | Firma webhook, validación de sesión, propiedad y revisión de inconsistencias | Entrega/reenvío remotos verificados |
+| Postcompra | Reservas propias y PDF/QR | Aceptación final con datos conservados |
+| Presentación | Español/inglés, responsive, temas | Aviso visible inequívoco de demo |
+| Plataforma | Next.js unificado y herramientas de migración/conciliación | Separar modo Stripe, trasladar datos y publicar |
 
 ## Requisitos funcionales
 
-### RF-01 Búsqueda
-
-- Buscar vuelos por origen y destino.
-- Filtrar por fecha de salida.
-- Mostrar precio final y disponibilidad.
-
-### RF-02 Autenticación
-
-- Registro con nombre, email, pasaporte y contraseña.
-- Login con JWT.
-- Persistencia de sesión en frontend.
-
-### RF-03 Reserva
-
-- Solo un usuario autenticado puede reservar.
-- El usuario puede elegir adultos, niños e infantes.
-- El usuario puede seleccionar asientos antes del pago.
-
-### RF-04 Pago
-
-- El backend crea una Checkout Session válida.
-- El usuario es redirigido a Stripe.
-- La reserva real se crea tras webhook exitoso.
-
-### RF-05 Post-compra
-
-- El usuario puede consultar sus reservas.
-- Las reservas pagadas pueden generar boarding pass PDF.
+- **RF-01 Búsqueda:** origen/destino y fecha, precio calculado por servidor y disponibilidad.
+- **RF-02 Autenticación:** nombre/email/pasaporte/contraseña; hash bcrypt; JWT en cookie
+  HttpOnly en Next.js. No reutilizar el token localStorage legacy como sesión nueva.
+- **RF-03 Reserva:** usuario autenticado, al menos un adulto, hasta nueve viajeros,
+  infantes sin asiento y no más que adultos, asientos únicos para adultos/niños.
+- **RF-04 Compra:** pedido persistido antes de Stripe, precios inmutables y creación idempotente.
+  No vender capacidad ni asientos retenidos por otra compra.
+- **RF-05 Confirmación:** solo un pago verificado permite Booking PAID. Webhook,
+  consulta de estado y conciliación usan las mismas reglas; una URL de éxito no acredita pago.
+- **RF-06 Postcompra:** solo el dueño inspecciona la compra; reservas pagadas muestran
+  referencia, ruta, viajeros, importe y PDF/QR sin incluir secretos.
+- **RF-07 Demo:** objetivo aprobado de entorno público con Stripe test y aviso visible.
+  La separación `STRIPE_MODE`, aviso, despliegue/configuración y aceptación sandbox remotos
+  están verificados. No se emiten billetes ni se realizan cargos reales.
 
 ## Requisitos no funcionales
 
-- Frontend responsive.
-- API en JSON.
-- PostgreSQL como persistencia.
-- Integración real con Stripe.
-- Validación con lint, build y tests automatizados.
-- Despliegue real en producción.
+- TypeScript, entradas validadas, errores JSON, cuerpos acotados, control de origen y rate limit.
+- PostgreSQL y transacciones para integridad de inventario; compatibilidad histórica aditiva.
+- Interfaz con teclado, responsive, español/inglés y reduced motion.
+- Secretos solo en configuración protegida; Preview/staging sin recursos productivos.
+- Lint/build/tests y auditoría runtime antes de publicar; aceptación manual sandbox adicional.
+- Un único despliegue Next.js en Vercel como objetivo, sin dependencia operativa de Railway.
+- Datos históricos conservados, backup restaurable y rollback sin pérdida de compras nuevas.
 
-## Flujo principal
+## Límites deliberados
 
-```text
-Home -> Search -> Reserve -> Stripe Checkout -> Webhook -> My Bookings
-```
+- Solo ida; ida/vuelta se representa con dos compras independientes.
+- Pago con tarjeta en Checkout alojado; no ampliar métodos diferidos sin revisar capacidad.
+- No integración con aerolíneas, GDS, emisión real, facturación comercial o check-in real.
+- Las dos primeras filas llevan suplemento de 18 €/asiento, sin atribuirles certificación
+  aeronáutica ni salida de emergencia.
+- No reembolsos automáticos, panel de soporte completo ni resolución automática de REVIEW.
+- No descuentos ni disponibilidad ficticios para inducir una compra.
+- No eliminar datos ni infraestructura legacy como parte de una simple publicación.
 
-## Estado actual
+## Aceptación de la entrega final
 
-El proyecto ya está por encima de una demo visual básica. Tiene una base suficiente para enseñar:
+La entrega se considerará completa al verificar la URL nueva, datos históricos conservados,
+health 200, checkout sandbox y webhook idempotente, reserva/PDF correctos, aviso de demo,
+operación independiente de legacy y recuperación probada.
+Ni un build local ni un despliegue verde por sí solos cumplen esos criterios.
 
-- criterio de producto
-- arquitectura separada frontend/backend
-- integración de pagos
-- despliegue real
-- testing automatizado
+Orden y criterios detallados: [próximos pasos](../proximos-pasos.md).
+Reglas exactas: [lógica de negocio](logica-negocio.md).

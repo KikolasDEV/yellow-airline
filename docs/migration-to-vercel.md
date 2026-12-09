@@ -1,14 +1,30 @@
 # Traslado seguro a Vercel
 
+Actualización técnica local **2026-12-03**, HEAD base `d306b12`, cambios locales sin commit.
+Este runbook describe procedimientos; **no es evidencia de ejecución**.
+La separación Stripe y sexta migración se aplicaron al destino definitivo autorizado durante
+el corte del 2026-12-09/10. Ejecución y evidencias en `estado-actual.md`; no repetir este runbook
+como si la base estuviera vacía. La demo ya acepta compras sandbox.
+Leer [estado actual](estado-actual.md) para el snapshot y
+[próximos pasos](../proximos-pasos.md) para orden, dependencias y limpieza.
+
 ## Alcance y estado
 
 `web/` es la aplicación unificada Next.js. `client/` y `server/` se conservan para referencia y
 recuperación. Este documento prepara el cambio; **no significa que producción ya haya migrado**.
 Los proyectos, credenciales, recursos y pagos reales deben comprobarse en los paneles.
 
-Destino: Next.js en Vercel + PostgreSQL de Neon (u otro proveedor del Marketplace) + Stripe.
+Destino aprobado: Next.js en el proyecto **`yellow-airline-next`**, URL
+**https://yellow-airline-next.vercel.app/** + **Prisma Postgres** + **Stripe sandbox**.
+La base preparada es `yellow-airline-staging` (París); falta una base definitiva independiente.
+No se reutilizará el proyecto Vercel legacy como destino final.
 No existe un nuevo servicio nativo «Vercel Postgres»: PostgreSQL es una integración gestionada.
 No se necesita servidor Express persistente, Redis ni un proceso worker para este alcance.
+
+**Condición previa al modo final:** el código local ya separa APP_ENV de STRIPE_MODE,
+persiste el modo y lo verifica por compra. El código desplegado anterior no lo soporta.
+Antes de configurar producción+test, publicar el código nuevo con la sexta migración aplicada
+al destino expresamente aprobado. Falta aceptación sandbox remota. No generar cargos reales.
 
 El producto soporta compras de **solo ida**. Ida y vuelta requiere dos compras. El mapa se genera
 según capacidad; las dos primeras filas tienen un suplemento explícito de 18 €/asiento, sin afirmar
@@ -18,6 +34,7 @@ preferencias locales; no se anuncian descuentos ficticios.
 ## 1. Antes de tocar producción
 
 - Trabajar mediante una rama/PR y exigir el job `web` de CI.
+  La CI local ya contempla PR y push a main; comprobar que el job remoto realmente pasó.
 - Guardar SHA/deployment ID productivos, ajustes de Vercel/Railway, dominios y rutas Stripe.
 - Mantener el proyecto Vercel actual y Railway activos.
 - Confirmar dónde está PostgreSQL y si Stripe utiliza modo test o live actualmente.
@@ -33,21 +50,27 @@ preferencias locales; no se anuncian descuentos ficticios.
 ### Dependencias
 
 Next.js y jsPDF se actualizaron a versiones corregidas; las dependencias de runtime deben pasar
-`npm audit --omit=dev --audit-level=high`. Existe un aviso de `deepmerge-ts` en el árbol **de
-herramientas** de Prisma 6 (`prisma -> @prisma/config`). Afecta a grafos recursivos suministrados al
-mezclador; no se procesa input de usuarios en la configuración de Prisma. Mantener configuración
-de builds confiable. La actualización mayor a Prisma 7 debe hacerse en una PR independiente,
+`npm audit --omit=dev --audit-level=high`. La comprobación del 2026-12-03 queda sin avisos runtime
+tras actualizar i18next a 26.7.2. También se actualizó cross-spawn a 7.1.2 en herramientas
+para corregir la inyección de comandos Windows. La auditoría completa mantiene cuatro avisos
+altos en Prisma 6 (`prisma -> @prisma/config -> deepmerge-ts / effect`).
+Los avisos de deepmerge y regex afectan entradas procesadas por esas herramientas; no se procesa
+input de usuarios en la configuración Prisma. Mantener configuración de builds confiable.
+La actualización mayor a Prisma debe hacerse en una PR independiente,
 con sus cambios de configuración/adaptador y tests; no usar `npm audit fix --force` ni un override
 mayor no verificado. Volver a auditar en la fecha real del lanzamiento.
 
-## 2. Crear staging en Vercel
+## 2. Preparar o revalidar staging en Vercel
 
-1. Crear proyecto separado, sin dominio productivo.
+1. Revalidar el proyecto nuevo ya preparado. Para una instalación desde cero, crear proyecto
+   separado del legacy; no duplicarlo en esta reanudación. La URL nueva se usa inicialmente
+   para staging y será el destino final; al promoverla se aislará el entorno de pruebas.
 2. Root Directory `web`, Framework `Next.js`, Node.js `22.x`.
 3. Install `npm ci`, Build `npm run build`, Output Directory **sin override**.
 4. No añadir rewrites globales hacia Railway ni un fallback SPA a `index.html`.
 5. Elegir una URL estable de staging; debe coincidir con `APP_URL`.
-6. Crear PostgreSQL independiente con Neon desde Vercel Marketplace.
+6. Usar Prisma Postgres independiente mediante integración Vercel. No crear de nuevo
+   `yellow-airline-staging` si ya existe; revalidar el recurso preparado.
 7. Elegir región de funciones cercana a PostgreSQL según disponibilidad/plan.
 8. Configurar variables en el scope que despliega realmente este proyecto. Su despliegue principal
    suele ser `Production`, aunque el entorno de negocio sea staging.
@@ -56,25 +79,31 @@ Preview debe usar recursos aislados y operaciones desactivadas. No conectar prod
 Un Preview con hostname diferente de APP_URL no podrá hacer mutaciones; esto es intencional.
 Usar una rama/dominio de staging estable para probar el flujo completo.
 
-### Variables de web/
+### Variables de web/ — contrato local implementado, pendiente de configurar remotamente
 
 | Variable | Staging | Producción |
 | --- | --- | --- |
 | `APP_ENV` | `staging` | `production` |
+| `STRIPE_MODE` | `test` | `test` (demo pública sin cargos reales) |
 | `APP_URL` | Origen HTTPS estable de staging | Origen HTTPS final |
 | `DATABASE_URL` | Conexión pooled de staging | Conexión pooled productiva |
 | `DIRECT_URL` | Conexión directa a la misma base | Conexión directa a la misma base |
 | `JWT_SECRET` | Aleatorio, mínimo 32 caracteres | Otro secreto aleatorio |
-| `STRIPE_SECRET_KEY` | `sk_test_...` de sandbox aislado | `sk_live_...` |
-| `STRIPE_WEBHOOK_SECRET` | Signing secret del endpoint test | Signing secret del endpoint live |
+| `STRIPE_SECRET_KEY` | Clave test de sandbox aislado | Clave test del sandbox definitivo aprobado |
+| `STRIPE_WEBHOOK_SECRET` | Signing secret del endpoint test | Signing secret del endpoint sandbox definitivo |
 | `CRON_SECRET` | Aleatorio, mínimo 32 caracteres | Otro secreto aleatorio |
 | `WRITES_ENABLED` | `false` inicialmente | `false` inicialmente |
 | `PAYMENTS_ENABLED` | `false` inicialmente | `false` inicialmente |
 | `SETTLEMENTS_ENABLED` | `false` inicialmente | `false` inicialmente |
 
-La aplicación sigue siendo de portfolio; si el despliegue final debe ser una demo **sin cobros reales**,
-usar `APP_ENV=staging`, un sandbox y claves test también en el dominio público. No simular producción
-con claves live ni cambiar las comprobaciones de entorno para aceptar una combinación incorrecta.
+La preparación actual sigue en `APP_ENV=staging` y Stripe test, incluso si Vercel usa el scope
+Production. La configuración final aprobada es APP_ENV production + STRIPE_MODE test,
+con código nuevo y sexta migración aplicada tras aprobación; validación remota sandbox completada.
+Los pedidos previos con stripeMode NULL conservan producción=live/resto=test y metadata original,
+sin backfill. Si quedan pedidos históricos live, conciliarlos antes del cambio de modo:
+la configuración test no puede reanudarlos, cancelarlos ni liquidarlos.
+El prefijo de clave y el signing secret deben corresponder al sandbox y al endpoint correctos.
+No desactivar controles ni añadir claves live para hacer pasar el comprobador.
 
 Usar TLS en conexiones remotas. Confirmar en el panel que las conexiones directa y pooled pertenecen
 al mismo recurso/branch; el script solo puede validar su forma, no demostrar su identidad.
@@ -84,6 +113,13 @@ Guardar variables locales en `web/.env.local` (ignoradas por Git). Los scripts l
 No hacen falta las variables VITE ni una clave Stripe pública para este Checkout alojado.
 
 ## 3. Inicializar y comprobar staging
+
+**Evidencia previa del 2026-12-02:** las cinco migraciones ya se aplicaron a
+`yellow-airline-staging` con aprobación y `db:verify` confirmó cero usuarios/vuelos/reservas.
+La sexta, `20261203180000_stripe_mode`, solo se aplicó en PostgreSQL local aislado el 2026-12-03.
+Durante el corte posterior también se aplicó a **yellow-airline-demo**, no a staging.
+Revalidar estado, no repetir inicialización o seed por seguir esta receta desde cero.
+Los comandos siguientes son para un destino explícitamente autorizado.
 
 Desde `web/`, con las variables de staging ya disponibles:
 
@@ -95,6 +131,7 @@ npm ci
 npm run check:staging-env
 $env:MIGRATION_APPROVED = 'true'
 npm run db:migrate:deploy
+npm run db:verify
 ```
 
 No ejecutar `migrate dev`, `db push` ni `migrate reset` contra staging compartido/producción.
@@ -113,8 +150,9 @@ Crear una cuenta desde la interfaz es preferible a mantener usuarios de prueba p
 
 ## 4. Stripe y primera compra
 
-1. Crear un sandbox separado del legacy. Otra API key de la misma cuenta/modo no aísla eventos.
-2. Crear endpoint `https://<staging>/api/payments/webhook`.
+1. Verificar el sandbox preparado, separado del legacy. Otra API key de la misma cuenta/modo
+   no aísla eventos; no duplicar recursos por desconocer su estado.
+2. Verificar/crear endpoint `https://<staging>/api/payments/webhook`.
 3. Suscribir `checkout.session.completed`, `checkout.session.expired` y
    `checkout.session.async_payment_succeeded` (se aceptan tarjetas; no activar métodos diferidos
    sin ampliar las pruebas y la política de capacidad).
@@ -128,12 +166,13 @@ Crear una cuenta desde la interfaz es preferible a mantener usuarios de prueba p
    exactamente una reserva PAID, importe/asientos correctos y PDF.
 10. Probar cancelación explícita, doble clic, expiración y reenvío de un webhook.
 
-Las sesiones nuevas llevan `app=yellow-airline-web`, `environment` y `orderId`.
+Las sesiones nuevas llevan `app=yellow-airline-web`, `environment`, `orderId` y `stripeMode`.
+Solo los pedidos previos con modo NULL admiten la metadata original sin stripeMode.
 Next ignora sesiones legacy sin estas etiquetas y el webhook legacy actualizado ignora sesiones Next.
 No activar dos versiones de Next con el mismo APP_ENV y bases diferentes en el mismo sandbox.
 
 Visitar `/success` no demuestra pago: la página consulta una compra propiedad del usuario.
-Una cookie legacy en localStorage no se convierte en sesión nueva. Se requiere iniciar sesión otra vez;
+Un token legacy en localStorage no se convierte en cookie de sesión nueva. Se requiere iniciar sesión otra vez;
 los hashes bcrypt y las contraseñas se conservan.
 
 ## 5. Ensayo del traslado de PostgreSQL
@@ -143,6 +182,9 @@ al servidor). No exportar con redirecciones binarias de PowerShell: usar `--file
 
 El operador debe proporcionar las variables `SOURCE_DATABASE_URL` y `TARGET_DIRECT_URL` de forma
 segura. El destino debe ser una **base vacía de ensayo**, nunca una base que tenga datos a conservar.
+Confirmar aprobación de origen y destino, y ejecutar desde una carpeta protegida **fuera del
+repositorio**. Los nombres de archivo siguientes son ilustrativos; cifrar/proteger el respaldo,
+no adjuntarlo a Git ni imprimir sus datos o conexiones. No usar un staging público para datos reales.
 
 ```powershell
 pg_dump --dbname="$env:SOURCE_DATABASE_URL" --format=custom --no-owner --no-privileges --file="yellow-airline-backup.dump"
@@ -167,13 +209,19 @@ Verificar también:
 - Usuarios existentes pueden iniciar sesión.
 - Horas/moneda y sumas coinciden.
 
-Después de restaurar, aplicar la migración nueva con el procedimiento aprobado y repetir verificaciones.
+Después de restaurar, aplicar las migraciones pendientes con el procedimiento aprobado y repetir
+verificaciones. La sexta migración de Stripe ya está aplicada en la base definitiva.
 Para reservas antiguas sin asientos persistidos se muestra «Asignación pendiente»; no inventar asientos.
 No reescribir precios antiguos: `finalPrice` es unitario; `totalAmount` nuevo está expresado en céntimos.
 
 ## 6. Trasladar primero la base productiva, si está en Railway
 
 Hacer este paso con el sistema legacy conocido, **antes** de activar las compras Next.
+Esta estrategia permite que Railway use temporalmente la base definitiva antes del corte.
+No se ha ejecutado. Si se decide no reconectarlo, aprobar en su lugar un corte único:
+mantener Next sin escrituras, drenar/pausar todos los escritores y hacer dump/restauración
+final sobre destino vacío justo antes de activarlo. Nunca abrir Next sobre una copia de ensayo
+desactualizada ni sobrescribir una base que ya recibió compras nuevas.
 
 1. Confirmar ensayo y backup restaurable; anunciar mantenimiento.
 2. Railway: `LEGACY_WRITES_ENABLED=false` y redeploy. Esto bloquea registro, checkout y CRUD,
@@ -209,21 +257,20 @@ npm run db:migrate:deploy
 npm run db:verify
 ```
 
-6. Mantener flags de Next en false mientras se configura el proyecto y el endpoint live.
-7. Para conservar `yellow-airline.vercel.app`, preferir el proyecto Vercel original:
-   - Root `client` -> `web`.
-   - Framework Vite -> Next.js.
-   - Quitar override `dist`, rewrites Railway y fallback SPA.
+6. Mantener flags de Next en false mientras se configura el proyecto y el endpoint sandbox.
+   Haber completado y probado la separación del modo Stripe es condición previa.
+7. Usar el proyecto **nuevo `yellow-airline-next`**, sin reconvertir el original:
+   - Root `web`, framework Next.js.
+   - Sin override `dist`, rewrites Railway ni fallback SPA.
    - Install `npm ci`, Build `npm run build`, Node 22.
-   - Revisar variables **Production**, región y dominios.
-   - Desactivar auto-publicación durante esta preparación o usar un despliegue candidato sin
-     asignación automática del dominio, según las opciones de la cuenta.
-8. Crear/validar webhook live de Next; configurar su signing secret. No redirigir el endpoint legacy
+   - Revisar variables **Production**, región y URL `https://yellow-airline-next.vercel.app/`.
+   - Mantener Preview aislado y controlar auto-publicación durante la preparación.
+8. Crear/validar webhook **sandbox** de Next; configurar su signing secret. No redirigir el endpoint legacy
    sin considerar su signing secret y sus sesiones pendientes: los contratos de metadata difieren.
 9. Publicar el candidato aprobado y activar settlements, luego escrituras/pagos; redeploy.
 10. Mantener `LEGACY_WRITES_ENABLED=false` y `LEGACY_WEBHOOK_ENABLED=false` en Railway.
-11. Comprobar health, login antiguo, compra controlada, webhook, reserva, total, asientos y PDF.
-    En modo live habrá un cargo real: realizarlo solo con aprobación y gestionar su devolución.
+11. Comprobar health, login antiguo autorizado, compra **sandbox**, webhook, reserva, total,
+    asientos y PDF. Confirmar aviso de demo y ausencia de cargos/billetes reales.
 12. Revisar reintentos fallidos de ambos endpoints Stripe; no descartar eventos sin conciliarlos.
 
 No hacer un reparto de tráfico gradual entre sistemas con escritores independientes.
@@ -231,8 +278,9 @@ Pestañas antiguas o llamadas directas a Railway deben encontrar sus escrituras 
 
 ## 8. Operación, conciliación y alertas
 
-El cron protegido `/api/cron/reconcile` está programado para las 04:00 UTC diariamente en producción
-Vercel; la precisión depende del plan.
+El cron protegido `/api/cron/reconcile` está definido en `web/vercel.json` para las 04:00 UTC
+diariamente en producción Vercel; su ejecución remota todavía no está verificada y la precisión
+depende del plan.
 Necesita `CRON_SECRET`; Vercel añade `Authorization: Bearer ...`. Es una red de seguridad, no reemplaza
 los webhooks. Comprueba hasta diez compras expiradas conocidas por ejecución.
 
@@ -265,8 +313,10 @@ Restablecer después y atender los reintentos. No responder 2xx a un evento prop
 ## 9. Rollback
 
 ### Antes de aceptar compras Next
-Restaurar despliegue/configuración de Vite, mantener la base definitiva y reactivar el escritor legacy
-tras verificar Stripe. No devolver el tráfico a una copia antigua de la base.
+Mantener Next en mantenimiento y, solo si hace falta recuperar el servicio legacy, usar su
+proyecto Vercel original y Railway conservados. No transformar el proyecto nuevo en Vite.
+Mantener la base definitiva y reactivar un único escritor legacy tras verificar Stripe y su
+conexión al inventario vigente. No devolver el tráfico a una copia antigua de la base.
 
 ### Después de aceptar compras Next
 1. Desactivar nuevas compras/registro; conservar la base definitiva y el historial.
@@ -283,12 +333,26 @@ No ejecutar una migración destructiva inversa ni restaurar el dump previo sobre
 
 ## 10. Retirada
 
+Plan principal de limpieza: [proximos-pasos.md](../proximos-pasos.md), sección 4.
+No crear `LIMPIEZA-README.md`; no se ha ejecutado ninguna retirada.
 Tras el periodo de observación aprobado (por ejemplo, 1–2 semanas), sin compras/reintentos pendientes:
 - apagar Railway y revocar su acceso a PostgreSQL;
 - retirar endpoint Stripe legacy después de revisar su historial de entregas;
+- retirar el proyecto Vercel antiguo solo después de comprobar dominios/integraciones compartidas;
 - eliminar variables VITE y secretos antiguos;
 - conservar backups conforme a la retención;
 - archivar/eliminar client/server en una PR separada y retirar sus jobs/releases;
-- mantener el proyecto Vercel de staging separado.
+- mantener staging aislado; si el proyecto nuevo pasa a definitivo, preparar un entorno de
+  pruebas independiente y no reutilizar datos/secretos definitivos en Preview.
 
 La limpieza estructural se hace al final, no durante el cambio productivo.
+
+## Referencias de proveedor
+
+Documentación consultada el 2026-12-03 para contexto, no como inspección de la cuenta:
+[entornos Vercel](https://vercel.com/docs/deployments/environments),
+[Root Directory](https://vercel.com/docs/builds/configure-a-build),
+[claves Stripe](https://docs.stripe.com/keys) y
+[sandboxes](https://docs.stripe.com/sandboxes).
+Reconsultar las instrucciones vigentes antes de operar; los paneles y el código instalado
+determinan los pasos concretos.

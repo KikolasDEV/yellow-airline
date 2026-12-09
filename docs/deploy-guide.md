@@ -1,11 +1,15 @@
-# Deploy Guide
+# Despliegue legacy — referencia histórica
 
 > Esta página describe el sistema **legacy**. Para el nuevo despliegue y el cambio productivo,
 > seguir [migration-to-vercel.md](migration-to-vercel.md).
 
+Contextualizada el **2026-12-03**. No se han consultado los proveedores para esta actualización.
+No es una recomendación de crear/republicar el sistema antiguo. Su retirada y la conservación
+de datos se planifican en [proximos-pasos.md](../proximos-pasos.md).
+
 ## Resumen
 
-Este proyecto se despliega en dos plataformas:
+El diseño histórico separaba el despliegue en dos plataformas:
 
 - `client/` en Vercel
 - `server/` en Railway
@@ -14,9 +18,9 @@ Nota de transicion:
 
 - la nueva app unificada vive en `web/`
 - su guia de staging en Vercel esta en `docs/vercel-staging-web.md`
-- esta guia sigue describiendo el despliegue legacy actual
+- esta guía conserva el contexto legacy; su estado remoto debe revalidarse
 
-URLs de producción actuales:
+URLs históricas (disponibilidad actual no comprobada):
 
 - Frontend: `https://yellow-airline.vercel.app`
 - Backend: `https://yellow-airline-production.up.railway.app`
@@ -40,13 +44,18 @@ URLs de producción actuales:
 
 ## Railway: backend
 
-### Configuración recomendada
+### Configuración histórica documentada
 
 - `Root Directory`: `server`
-- `Build Command`: `npm install && npx prisma generate && npm run build`
-- `Start Command`: `npm run db:deploy && npm run start`
+- `Build Command` histórico: `npm install && npx prisma generate && npm run build`
+- `Start Command` histórico: `npm run db:deploy && npm run start`
 - `Region`: una región europea cercana
 - `Replicas`: `1`
+
+No copiar esta receta al proyecto Next.js. Las instalaciones actuales usan `npm ci` con
+lockfile y Node 22. Las migraciones nuevas pertenecen a `web/` y se ejecutan como operación
+aprobada fuera del install/build, nunca como efecto de esta guía.
+Los comandos reales del servicio deben verificarse en Railway antes de mantenerlo o retirarlo.
 
 ### Seeds y mantenimiento
 
@@ -90,13 +99,17 @@ Guardar el `Signing secret` como `STRIPE_WEBHOOK_SECRET` en Railway.
 
 ## Vercel: frontend
 
-### Configuración recomendada
+### Configuración histórica documentada
 
 - `Application Preset`: `Vite`
 - `Root Directory`: `client`
 - `Install Command`: `npm install`
 - `Build Command`: `npm run build`
 - `Output Directory`: `dist`
+
+El destino nuevo usa raíz `web`, Next.js y ningún override `dist`; no cambiar el proyecto
+antiguo para intentar conservar su URL. La URL final acordada es
+`https://yellow-airline-next.vercel.app/`, aún pendiente de validación.
 
 ### Conexión frontend/backend
 
@@ -148,7 +161,9 @@ Solución:
 - `VITE_API_URL` en producción
 - fallback local solo para desarrollo
 
-## Verificación rápida post-deploy
+## Comprobaciones históricas post-deploy
+
+Se conservan como referencia, no como pruebas realizadas en esta actualización.
 
 ### Backend
 
