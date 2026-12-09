@@ -22,6 +22,14 @@ export const env = {
   },
   stripeSecretKey: () => getOptionalEnvValue('STRIPE_SECRET_KEY'),
   stripeWebhookSecret: () => getOptionalEnvValue('STRIPE_WEBHOOK_SECRET'),
+  stripeMode: (): 'test' | 'live' => {
+    const value = getEnvValue('STRIPE_MODE');
+    if (value !== 'test' && value !== 'live') throw new Error('Invalid STRIPE_MODE');
+    if (value === 'live' && env.environment() !== 'production') {
+      throw new Error('Stripe live is only allowed in APP_ENV=production');
+    }
+    return value;
+  },
   appUrl: () => {
     const value = getOptionalEnvValue('APP_URL') ?? getOptionalEnvValue('NEXT_PUBLIC_APP_URL');
     if (!value && process.env.NODE_ENV === 'production') {

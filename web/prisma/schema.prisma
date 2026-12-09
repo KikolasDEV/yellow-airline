@@ -89,6 +89,8 @@ model CheckoutOrder {
   currency        String   @default("eur")
   appUrl          String
   environment     String
+  // NULL is the pre-STRIPE_MODE contract, not today's configured mode.
+  stripeMode      String?
   expiresAt       DateTime
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt

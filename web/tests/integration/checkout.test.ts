@@ -2,10 +2,11 @@ import { randomUUID } from 'node:crypto';
 import type Stripe from 'stripe';
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { prisma } from '@/lib/prisma';
-import { reserveCheckout, createCheckoutSession, syncCheckoutSession, getOwnedSession } from '@/modules/payments/payments.service';
+import { reserveCheckout, createCheckoutSession, syncCheckoutSession, getOwnedSession, expireOwnedSession } from '@/modules/payments/payments.service';
 import { handleStripeWebhook } from '@/modules/payments/payments.service';
 import { loginUser, registerUser } from '@/modules/auth/auth.service';
 import { rateLimit } from '@/lib/request-security';
+import { GET as reconcile } from '@/app/api/cron/reconcile/route';
 
 const stripe = vi.hoisted(() => ({
   checkout: { sessions: { create: vi.fn(), retrieve: vi.fn(), expire: vi.fn() } },
@@ -21,10 +22,13 @@ const users: number[] = [];
 const payload = (userId: number, selectedSeats = ['1A']) => ({
   userId, flightId, adults: selectedSeats.length, children: 0, infants: 0, selectedSeats,
 });
-const sessionFor = (order: { id: string; amountTotal: number }, overrides = {}) => ({
+const sessionFor = (order: { id: string; amountTotal: number; environment: string; stripeMode: string | null }, overrides = {}) => ({
   id: `cs_test_${order.id.replaceAll('-', '')}`, mode: 'payment', status: 'complete', payment_status: 'paid',
   amount_total: order.amountTotal, currency: 'eur', livemode: false,
-  metadata: { app: 'yellow-airline-web', environment: 'test', orderId: order.id },
+  metadata: {
+    app: 'yellow-airline-web', environment: order.environment, orderId: order.id,
+    ...(order.stripeMode === null ? {} : { stripeMode: order.stripeMode }),
+  },
   ...overrides,
 }) as unknown as Stripe.Checkout.Session;
 
@@ -159,5 +163,153 @@ describe('real PostgreSQL locking and Stripe boundary', () => {
     vi.stubEnv('SETTLEMENTS_ENABLED', 'false');
     await expect(syncCheckoutSession(sessionFor(order))).rejects.toThrow('pausadas');
     expect(await prisma.booking.count({ where: { flightId } })).toBe(0);
+  });
+
+  it('persists production test mode and fulfills a sandbox webhook idempotently', async () => {
+    vi.stubEnv('APP_ENV', 'production');
+    vi.stubEnv('STRIPE_WEBHOOK_SECRET', 'whsec_test');
+    const order = await reserveCheckout(payload(first));
+    expect(order.environment).toBe('production');
+    expect(order.stripeMode).toBe('test');
+    stripe.webhooks.constructEvent.mockReturnValue({
+      type: 'checkout.session.completed', livemode: false, data: { object: sessionFor(order) },
+    });
+    await handleStripeWebhook('{}', 'test-signature');
+    await handleStripeWebhook('{}', 'test-signature');
+    expect(await prisma.booking.count({ where: { flightId } })).toBe(1);
+  });
+
+  it.each(['paid', 'expired'])('rejects live %s sessions without confirming or releasing a sandbox hold', async (state) => {
+    vi.stubEnv('APP_ENV', 'production');
+    const order = await reserveCheckout(payload(first));
+    await expect(syncCheckoutSession(sessionFor(order, {
+      livemode: true,
+      ...(state === 'expired' ? { status: 'expired', payment_status: 'unpaid' } : {}),
+    }))).rejects.toThrow('Modo');
+    expect(await prisma.booking.count({ where: { flightId } })).toBe(0);
+    expect(await prisma.flightSeat.count({ where: { flightId } })).toBe(1);
+    expect((await prisma.checkoutOrder.findUniqueOrThrow({ where: { id: order.id } })).status).toBe('CREATING');
+  });
+
+  it.each([undefined, 'live'])('rejects missing or crossed metadata mode on new orders: %s', async (mode) => {
+    const order = await reserveCheckout(payload(first));
+    const metadata = { app: 'yellow-airline-web', environment: 'test', orderId: order.id, ...(mode ? { stripeMode: mode } : {}) };
+    await expect(syncCheckoutSession(sessionFor(order, { metadata, status: 'expired', payment_status: 'unpaid' }))).rejects.toThrow('Modo');
+    expect(await prisma.flightSeat.count({ where: { flightId } })).toBe(1);
+  });
+
+  it('preserves pre-mode test orders and accepts their original metadata', async () => {
+    const created = await reserveCheckout(payload(first));
+    const order = await prisma.checkoutOrder.update({ where: { id: created.id }, data: { stripeMode: null } });
+    await syncCheckoutSession(sessionFor(order));
+    expect(await prisma.booking.count({ where: { flightId } })).toBe(1);
+    expect((await prisma.checkoutOrder.findUniqueOrThrow({ where: { id: order.id } })).stripeMode).toBeNull();
+  });
+
+  it('does not reclassify, resume or cancel historical live orders from production sandbox', async () => {
+    vi.stubEnv('APP_ENV', 'production');
+    const created = await reserveCheckout(payload(first));
+    const order = await prisma.checkoutOrder.update({
+      where: { id: created.id }, data: { stripeMode: null, stripeSessionId: 'cs_live_historical_order' },
+    });
+    await expect(createCheckoutSession(payload(first))).rejects.toThrow('modo');
+    await expect(expireOwnedSession(order.stripeSessionId!, first)).rejects.toThrow('modo');
+    await expect(getOwnedSession(order.stripeSessionId!, first)).rejects.toThrow('modo');
+    await expect(syncCheckoutSession(sessionFor(order))).rejects.toThrow('modo');
+    expect(stripe.checkout.sessions.create).not.toHaveBeenCalled();
+    expect(stripe.checkout.sessions.retrieve).not.toHaveBeenCalled();
+    expect(stripe.checkout.sessions.expire).not.toHaveBeenCalled();
+    expect(await prisma.flightSeat.count({ where: { flightId } })).toBe(1);
+  });
+
+  it('can settle a historical live order only under its original production live configuration', async () => {
+    vi.stubEnv('APP_ENV', 'production');
+    const created = await reserveCheckout(payload(first));
+    const order = await prisma.checkoutOrder.update({ where: { id: created.id }, data: { stripeMode: null } });
+    vi.stubEnv('STRIPE_MODE', 'live');
+    // Stripe is mocked: this never contacts live Stripe or creates a real charge.
+    await syncCheckoutSession(sessionFor(order, { livemode: true }));
+    expect(await prisma.booking.count({ where: { flightId } })).toBe(1);
+    expect((await prisma.checkoutOrder.findUniqueOrThrow({ where: { id: order.id } })).stripeMode).toBeNull();
+  });
+
+  it('keeps old creation metadata and idempotency parameters when retrying a pre-mode order', async () => {
+    const created = await reserveCheckout(payload(first));
+    const order = await prisma.checkoutOrder.update({ where: { id: created.id }, data: { stripeMode: null } });
+    stripe.checkout.sessions.create.mockResolvedValueOnce(sessionFor(order, { status: 'open', payment_status: 'unpaid', url: 'https://checkout.stripe.com/test' }));
+    await createCheckoutSession(payload(first));
+    expect(stripe.checkout.sessions.create.mock.calls[0][0].metadata).toEqual({
+      app: 'yellow-airline-web', environment: 'test', orderId: order.id,
+    });
+    expect(stripe.checkout.sessions.create.mock.calls[0][1]).toEqual({ idempotencyKey: `checkout:${order.id}` });
+  });
+
+  it('includes explicit mode in new Checkout metadata', async () => {
+    const order = await reserveCheckout(payload(first));
+    stripe.checkout.sessions.create.mockResolvedValueOnce(sessionFor(order, { status: 'open', payment_status: 'unpaid', url: 'https://checkout.stripe.com/test' }));
+    await createCheckoutSession(payload(first));
+    expect(stripe.checkout.sessions.create.mock.calls[0][0].metadata.stripeMode).toBe('test');
+  });
+
+  it('validates mode before asking Stripe to expire a session', async () => {
+    const created = await reserveCheckout(payload(first));
+    const sessionId = sessionFor(created).id;
+    const order = await prisma.checkoutOrder.update({ where: { id: created.id }, data: { stripeSessionId: sessionId } });
+    stripe.checkout.sessions.retrieve.mockResolvedValueOnce(sessionFor(order, { status: 'open', payment_status: 'unpaid', livemode: true }));
+    await expect(expireOwnedSession(sessionId, first)).rejects.toThrow('Sesion');
+    expect(stripe.checkout.sessions.expire).not.toHaveBeenCalled();
+  });
+
+  it('cancels a production sandbox session only after confirmed Stripe expiration', async () => {
+    vi.stubEnv('APP_ENV', 'production');
+    const created = await reserveCheckout(payload(first));
+    const sessionId = sessionFor(created).id;
+    const order = await prisma.checkoutOrder.update({ where: { id: created.id }, data: { stripeSessionId: sessionId } });
+    stripe.checkout.sessions.retrieve.mockResolvedValueOnce(sessionFor(order, { status: 'open', payment_status: 'unpaid' }));
+    stripe.checkout.sessions.expire.mockResolvedValueOnce(sessionFor(order, { status: 'expired', payment_status: 'unpaid' }));
+    await expireOwnedSession(sessionId, first);
+    expect(await prisma.flightSeat.count({ where: { flightId } })).toBe(0);
+    expect((await prisma.checkoutOrder.findUniqueOrThrow({ where: { id: order.id } })).status).toBe('EXPIRED');
+  });
+
+  it('rejects a signed owned event whose mode disagrees with its session', async () => {
+    vi.stubEnv('STRIPE_WEBHOOK_SECRET', 'whsec_test');
+    const order = await reserveCheckout(payload(first));
+    stripe.webhooks.constructEvent.mockReturnValueOnce({
+      type: 'checkout.session.completed', livemode: true, data: { object: sessionFor(order) },
+    });
+    await expect(handleStripeWebhook('{}', 'test-signature')).rejects.toThrow('Modo de evento');
+    expect(await prisma.booking.count({ where: { flightId } })).toBe(0);
+  });
+
+  it('flags historical live holds in cron instead of querying them with sandbox keys', async () => {
+    vi.stubEnv('APP_ENV', 'production');
+    const secret = 'integration-cron-not-a-real-secret-at-least-32-characters';
+    vi.stubEnv('CRON_SECRET', secret);
+    const created = await reserveCheckout(payload(first));
+    await prisma.checkoutOrder.update({
+      where: { id: created.id },
+      data: { stripeMode: null, stripeSessionId: `cs_live_cron_${created.id}`, expiresAt: new Date(0) },
+    });
+    const response = await reconcile(new Request('https://checkout-tests.invalid/api/cron/reconcile', {
+      headers: { authorization: `Bearer ${secret}` },
+    }));
+    expect(response.status).toBe(503);
+    expect(stripe.checkout.sessions.retrieve).not.toHaveBeenCalled();
+    expect(await prisma.flightSeat.count({ where: { flightId } })).toBe(1);
+  });
+
+  it('does not redirect a resumed purchase to a session from another environment', async () => {
+    const created = await reserveCheckout(payload(first));
+    const order = await prisma.checkoutOrder.update({
+      where: { id: created.id }, data: { stripeSessionId: sessionFor(created).id },
+    });
+    stripe.checkout.sessions.retrieve.mockResolvedValueOnce(sessionFor(order, {
+      status: 'open', payment_status: 'unpaid', url: 'https://checkout.stripe.com/test',
+      metadata: { app: 'yellow-airline-web', environment: 'staging', orderId: order.id, stripeMode: 'test' },
+    }));
+    await expect(createCheckoutSession(payload(first))).rejects.toThrow('Sesion');
+    expect(await prisma.flightSeat.count({ where: { flightId } })).toBe(1);
+    expect(stripe.checkout.sessions.create).not.toHaveBeenCalled();
   });
 });

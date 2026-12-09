@@ -3,6 +3,8 @@ name: CI
 on:
   pull_request:
     branches: [main]
+  push:
+    branches: [main]
 
 jobs:
   web:
@@ -33,6 +35,7 @@ jobs:
       JWT_SECRET: ci-only-not-a-production-secret-more-than-32-characters
       CRON_SECRET: ci-only-cron-not-a-production-secret-more-than-32-characters
       STRIPE_SECRET_KEY: sk_test_ci_not_a_real_key
+      STRIPE_MODE: test
       STRIPE_WEBHOOK_SECRET: whsec_ci_not_a_real_secret
       WRITES_ENABLED: 'true'
       PAYMENTS_ENABLED: 'true'

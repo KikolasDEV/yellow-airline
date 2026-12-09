@@ -3,6 +3,7 @@ import type Stripe from 'stripe';
 import type { CheckoutOrder, Prisma } from '@prisma/client';
 import { getStripeClient } from '@/lib/stripe';
 import { env } from '@/lib/env';
+import { getOrderStripeMode, type OrderStripeMode } from '@/lib/stripe-mode';
 import { prisma } from '@/lib/prisma';
 import { calculatePricingSnapshot } from '@/lib/pricing';
 import { calculateSeatSupplement } from '@/lib/seats';
@@ -13,6 +14,18 @@ export class CheckoutError extends Error {
 }
 
 export const ACTIVE_ORDER_STATES = ['CREATING', 'OPEN', 'REVIEW'];
+
+export const assertCheckoutEnvironment = (order: OrderStripeMode) => {
+  if (order.environment !== env.environment() || getOrderStripeMode(order) !== env.stripeMode()) {
+    throw new CheckoutError('Entorno o modo de compra incorrecto.', 400);
+  }
+};
+
+const sessionMatchesOrderMode = (session: Stripe.Checkout.Session, order: CheckoutOrder) => {
+  const mode = getOrderStripeMode(order);
+  return session.livemode === (mode === 'live')
+    && (session.metadata?.stripeMode === mode || (order.stripeMode === null && session.metadata?.stripeMode === undefined));
+};
 
 const lockFlight = (tx: Prisma.TransactionClient, flightId: number) =>
   tx.$queryRaw`SELECT "id" FROM "Flight" WHERE "id" = ${flightId} FOR UPDATE`;
@@ -38,6 +51,7 @@ export const reserveCheckout = async (payload: CheckoutPayload & { userId: numbe
       where: { userId: payload.userId, flightId: flight.id, status: { in: ACTIVE_ORDER_STATES } },
     });
     if (active) {
+      assertCheckoutEnvironment(active);
       if (active.status === 'REVIEW') throw new CheckoutError('Esta compra necesita revision. Contacta con soporte.');
       // A repeated click resumes the same immutable purchase, never creates another charge.
       return active;
@@ -70,7 +84,7 @@ export const reserveCheckout = async (payload: CheckoutPayload & { userId: numbe
       data: {
         userId: payload.userId, flightId: flight.id, adults: payload.adults, children: payload.children, infants: payload.infants,
         selectedSeats: payload.selectedSeats, basePrice: pricing.basePrice, unitAmount, seatAmount,
-        amountTotal: unitAmount * requested + seatAmount, appUrl: env.appUrl(), environment: env.environment(),
+        amountTotal: unitAmount * requested + seatAmount, appUrl: env.appUrl(), environment: env.environment(), stripeMode: env.stripeMode(),
         expiresAt: new Date(Math.floor(Date.now() / 1000) * 1000 + 35 * 60 * 1000),
       },
     });
@@ -87,7 +101,7 @@ export const validatePaidSession = (session: Stripe.Checkout.Session, order: Che
   && session.amount_total === order.amountTotal && session.currency === order.currency
   && session.metadata?.orderId === order.id && belongsToThisApp(session)
   && order.environment === env.environment()
-  && session.livemode === (order.environment === 'production')
+  && getOrderStripeMode(order) === env.stripeMode() && sessionMatchesOrderMode(session, order)
   && (!order.stripeSessionId || order.stripeSessionId === session.id);
 
 export const syncCheckoutSession = async (session: Stripe.Checkout.Session) => {
@@ -97,8 +111,9 @@ export const syncCheckoutSession = async (session: Stripe.Checkout.Session) => {
   if (!orderId) throw new CheckoutError('Falta referencia de compra.', 400);
   const order = await prisma.checkoutOrder.findUnique({ where: { id: orderId } });
   if (!order) throw new CheckoutError('Compra no encontrada.', 503);
-  if (order.environment !== env.environment() || session.livemode !== (order.environment === 'production')) {
-    throw new CheckoutError('Entorno de compra incorrecto.', 400);
+  assertCheckoutEnvironment(order);
+  if (!sessionMatchesOrderMode(session, order)) {
+    throw new CheckoutError('Modo de sesion incorrecto.', 400);
   }
   const review = await prisma.$transaction(async (tx) => {
     await lockFlight(tx, order.flightId);
@@ -161,6 +176,9 @@ export const createCheckoutSession = async (payload: CheckoutPayload & { userId:
   let session: Stripe.Checkout.Session;
   if (order.stripeSessionId) {
     session = await stripe.checkout.sessions.retrieve(order.stripeSessionId);
+    if (session.id !== order.stripeSessionId || !belongsToThisApp(session) || session.metadata?.orderId !== order.id || !sessionMatchesOrderMode(session, order)) {
+      throw new CheckoutError('Sesion de compra incorrecta.', 400);
+    }
   } else {
     // Do not issue a new charge when an earlier create had an ambiguous network failure.
     if (order.expiresAt.getTime() <= Date.now() + 30 * 60 * 1000) {
@@ -176,8 +194,15 @@ export const createCheckoutSession = async (payload: CheckoutPayload & { userId:
       success_url: `${order.appUrl}/success?session_id={CHECKOUT_SESSION_ID}`,
       cancel_url: `${order.appUrl}/cancel?session_id={CHECKOUT_SESSION_ID}`,
       client_reference_id: order.id,
-      metadata: { app: 'yellow-airline-web', environment: order.environment, orderId: order.id },
+      metadata: {
+        app: 'yellow-airline-web', environment: order.environment, orderId: order.id,
+        // Keep retry parameters identical for orders created with the old contract.
+        ...(order.stripeMode === null ? {} : { stripeMode: getOrderStripeMode(order) }),
+      },
     }, { idempotencyKey: `checkout:${order.id}` });
+    if (!belongsToThisApp(session) || session.metadata?.orderId !== order.id || !sessionMatchesOrderMode(session, order)) {
+      throw new CheckoutError('Sesion de compra incorrecta.', 400);
+    }
     // Webhook may have already fulfilled the order. Never overwrite its state.
     await prisma.checkoutOrder.updateMany({
       where: { id: order.id, status: 'CREATING' }, data: { status: 'OPEN', stripeSessionId: session.id },
@@ -196,7 +221,11 @@ export const handleStripeWebhook = async (rawBody: string, signature: string) =>
   try { event = stripe.webhooks.constructEvent(rawBody, signature, secret); }
   catch { throw new CheckoutError('Firma de Stripe invalida.', 400); }
   if (['checkout.session.completed', 'checkout.session.expired', 'checkout.session.async_payment_succeeded'].includes(event.type)) {
-    await syncCheckoutSession(event.data.object as Stripe.Checkout.Session);
+    const session = event.data.object as Stripe.Checkout.Session;
+    if (belongsToThisApp(session) && event.livemode !== session.livemode) {
+      throw new CheckoutError('Modo de evento incorrecto.', 400);
+    }
+    await syncCheckoutSession(session);
   }
   return { received: true };
 };
@@ -210,6 +239,7 @@ export const getOwnedSession = async (sessionId: string, userId: number) => {
     if (booking) return { status: 'PAID', bookingReference: booking.bookingReference };
     throw new CheckoutError('Compra no encontrada.', 404);
   }
+  assertCheckoutEnvironment(order);
   if (env.settlementsEnabled()) await syncCheckoutSession(await stripeClient().checkout.sessions.retrieve(sessionId));
   const updated = await prisma.checkoutOrder.findUniqueOrThrow({ where: { id: order.id }, include: { booking: true } });
   return { status: updated.status, bookingReference: updated.booking?.bookingReference ?? null };
@@ -218,8 +248,13 @@ export const getOwnedSession = async (sessionId: string, userId: number) => {
 export const expireOwnedSession = async (sessionId: string, userId: number) => {
   const order = await prisma.checkoutOrder.findFirst({ where: { stripeSessionId: sessionId, userId } });
   if (!order) throw new CheckoutError('Compra no encontrada.', 404);
+  assertCheckoutEnvironment(order);
+  if (!env.settlementsEnabled()) throw new CheckoutError('Confirmaciones pausadas para mantenimiento.', 503);
   const stripe = stripeClient();
   let session = await stripe.checkout.sessions.retrieve(sessionId);
+  if (session.id !== sessionId || !belongsToThisApp(session) || session.metadata?.orderId !== order.id || !sessionMatchesOrderMode(session, order)) {
+    throw new CheckoutError('Sesion de compra incorrecta.', 400);
+  }
   if (session.status === 'open') session = await stripe.checkout.sessions.expire(sessionId);
   await syncCheckoutSession(session);
   return { status: session.status };

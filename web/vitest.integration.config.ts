@@ -14,9 +14,10 @@ export default defineConfig({
     include: ['tests/integration/**/*.test.ts'], fileParallelism: false,
     testTimeout: 30000, hookTimeout: 30000,
     env: {
-      DATABASE_URL: databaseUrl, DIRECT_URL: databaseUrl, APP_ENV: 'test', APP_URL: 'http://localhost:3000',
+      // Canonical origin is synthetic: these tests never contact it, even in production-mode cases.
+      DATABASE_URL: databaseUrl, DIRECT_URL: databaseUrl, APP_ENV: 'test', APP_URL: 'https://checkout-tests.invalid',
       WRITES_ENABLED: 'true', PAYMENTS_ENABLED: 'true', SETTLEMENTS_ENABLED: 'true',
-      STRIPE_SECRET_KEY: 'sk_test_integration_not_a_real_key',
+      STRIPE_MODE: 'test', STRIPE_SECRET_KEY: 'sk_test_integration_not_a_real_key',
       JWT_SECRET: 'integration-test-only-secret-at-least-32-characters',
     },
   },

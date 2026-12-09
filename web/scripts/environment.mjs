@@ -4,7 +4,7 @@ config({ path: '.env.local', quiet: true });
 config({ quiet: true });
 
 export function checkEnvironment(expected = process.env.APP_ENV) {
-  const required = ['DATABASE_URL', 'DIRECT_URL', 'JWT_SECRET', 'APP_URL', 'APP_ENV', 'STRIPE_SECRET_KEY', 'STRIPE_WEBHOOK_SECRET', 'CRON_SECRET'];
+  const required = ['DATABASE_URL', 'DIRECT_URL', 'JWT_SECRET', 'APP_URL', 'APP_ENV', 'STRIPE_MODE', 'STRIPE_SECRET_KEY', 'STRIPE_WEBHOOK_SECRET', 'CRON_SECRET'];
   const errors = [];
   for (const key of required) {
     const value = process.env[key]?.trim();
@@ -30,7 +30,9 @@ export function checkEnvironment(expected = process.env.APP_ENV) {
       errors.push('Ambas conexiones remotas requieren sslmode=require, verify-ca o verify-full');
     }
   } catch { errors.push('URL de aplicacion o base de datos no valida'); }
-  const keyPrefix = process.env.APP_ENV === 'production' ? 'sk_live_' : 'sk_test_';
+  if (!['test', 'live'].includes(process.env.STRIPE_MODE)) errors.push('STRIPE_MODE no valido');
+  if (process.env.STRIPE_MODE === 'live' && process.env.APP_ENV !== 'production') errors.push('Stripe live solo permitido en APP_ENV=production');
+  const keyPrefix = process.env.STRIPE_MODE === 'live' ? 'sk_live_' : 'sk_test_';
   if (!process.env.STRIPE_SECRET_KEY?.startsWith(keyPrefix)) errors.push(`Stripe debe usar ${keyPrefix}`);
   if (!process.env.STRIPE_WEBHOOK_SECRET?.startsWith('whsec_')) errors.push('STRIPE_WEBHOOK_SECRET no valido');
   for (const flag of ['WRITES_ENABLED', 'PAYMENTS_ENABLED', 'SETTLEMENTS_ENABLED']) {

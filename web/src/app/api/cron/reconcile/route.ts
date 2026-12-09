@@ -2,7 +2,7 @@ import { timingSafeEqual } from 'node:crypto';
 import { prisma } from '@/lib/prisma';
 import { env } from '@/lib/env';
 import { getStripeClient } from '@/lib/stripe';
-import { syncCheckoutSession } from '@/modules/payments/payments.service';
+import { syncCheckoutSession, assertCheckoutEnvironment } from '@/modules/payments/payments.service';
 import { jsonError, jsonOk } from '@/utils/responses';
 
 export const runtime = 'nodejs';
@@ -22,6 +22,7 @@ export async function GET(request: Request) {
       orderBy: { updatedAt: 'asc' }, take: 10,
     });
     const results = await Promise.allSettled(orders.map(async (order) => {
+      assertCheckoutEnvironment(order);
       // Unknown session IDs need the explicitly approved operator reconciliation script.
       if (!order.stripeSessionId) throw new Error('Unknown Stripe session');
       await syncCheckoutSession(await stripe.checkout.sessions.retrieve(order.stripeSessionId));

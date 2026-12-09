@@ -6,7 +6,7 @@ async function main() {
   if (process.env.RECONCILIATION_APPROVED !== 'true') throw new Error('Revisa el destino y usa RECONCILIATION_APPROVED=true.');
   const { prisma } = await import('../src/lib/prisma');
   const { getStripeClient } = await import('../src/lib/stripe');
-  const { syncCheckoutSession } = await import('../src/modules/payments/payments.service');
+  const { syncCheckoutSession, assertCheckoutEnvironment } = await import('../src/modules/payments/payments.service');
   try {
     const stripe = getStripeClient();
     if (!stripe) throw new Error('Stripe no configurado.');
@@ -18,7 +18,7 @@ async function main() {
     let failures = 0;
     for (const order of orders) {
       try {
-        if (order.environment !== process.env.APP_ENV) throw new Error('Entorno incorrecto');
+        assertCheckoutEnvironment(order);
         if (order.stripeSessionId) {
           await syncCheckoutSession(await stripe.checkout.sessions.retrieve(order.stripeSessionId));
         } else {
