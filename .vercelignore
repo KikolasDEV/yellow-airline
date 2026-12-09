@@ -1,0 +1,18 @@
+# Deploy only the unified application; never upload local secrets or backups.
+.git
+.agents
+.github
+client
+server
+docs
+**/.env*
+**/.vercel
+**/node_modules
+**/.next
+**/test-results
+**/playwright-report
+**/coverage
+**/*.tsbuildinfo
+**/*.dump
+**/*.backup
+**/*.dpapi
