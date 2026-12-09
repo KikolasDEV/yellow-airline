@@ -1,5 +1,8 @@
 export const product = {
   es: {
+    demo_title: 'Demo de portfolio',
+    demo_copy: 'Stripe en modo de prueba: sin cargos ni billetes reales. Usa solo datos y tarjetas de prueba.',
+    demo_pdf: 'DEMO - Sin cargos ni billetes reales. Este documento no es valido para viajar.',
     travel_title: 'Tu próxima historia empieza en el aire.',
     travel_copy: 'Encuentra tu ruta, elige tu asiento y viaja con tarifas claras. Una sola experiencia, de la búsqueda al embarque.',
     search_origin: 'Origen', search_destination: 'Destino', search_date: 'Fecha de salida (UTC)',
@@ -31,6 +34,9 @@ export const product = {
     pass_error: 'No se pudo crear el PDF.', legacy_seats: 'Asignación de asiento pendiente',
   },
   en: {
+    demo_title: 'Portfolio demo',
+    demo_copy: 'Stripe test mode: no real charges or tickets. Use test details and test cards only.',
+    demo_pdf: 'DEMO - No real charges or tickets. This document is not valid for travel.',
     travel_title: 'Your next story starts in the sky.',
     travel_copy: 'Find your route, choose your seat and travel with clear fares. One experience, from search to boarding.',
     search_origin: 'From', search_destination: 'To', search_date: 'Departure date (UTC)',

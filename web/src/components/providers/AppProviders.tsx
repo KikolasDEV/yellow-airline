@@ -6,8 +6,9 @@ import { Toaster } from 'react-hot-toast';
 import { ThemeProvider } from './ThemeProvider';
 import { SessionProvider } from './SessionProvider';
 import { LanguagePersistence } from './LanguagePersistence';
+import { DemoModeProvider } from './DemoModeProvider';
 
-export const AppProviders = ({ children }: { children: ReactNode }) => {
+export const AppProviders = ({ children, demoMode }: { children: ReactNode; demoMode: boolean }) => {
   return (
     <ThemeProvider>
       <SessionProvider>
@@ -25,7 +26,7 @@ export const AppProviders = ({ children }: { children: ReactNode }) => {
           },
         }}
       />
-        {children}
+        <DemoModeProvider enabled={demoMode}>{children}</DemoModeProvider>
       </SessionProvider>
     </ThemeProvider>
   );

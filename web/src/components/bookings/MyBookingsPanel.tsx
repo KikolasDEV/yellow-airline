@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import toast from 'react-hot-toast';
 import { bookingTotal } from '@/lib/seats';
+import { useDemoMode } from '@/components/providers/DemoModeProvider';
 
 interface BookingItem {
   id: number; bookingReference: string; status: string; finalPrice: number; currency: string;
@@ -14,6 +15,7 @@ interface BookingItem {
 
 export const MyBookingsPanel = () => {
   const { t, i18n } = useTranslation();
+  const demoMode = useDemoMode();
   const [bookings, setBookings] = useState<BookingItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [unauthorized, setUnauthorized] = useState(false);
@@ -50,6 +52,10 @@ export const MyBookingsPanel = () => {
       ];
       lines.forEach((line, index) => pdf.text(line, 14, 40 + index * 10));
       pdf.addImage(qr, 'PNG', 150, 35, 40, 40);
+      if (demoMode) {
+        pdf.setFontSize(10);
+        pdf.text(pdf.splitTextToSize(t('demo_pdf'), 180), 14, 115);
+      }
       pdf.save(`boarding-pass-${booking.bookingReference}.pdf`);
     } catch { toast.error(t('pass_error')); }
   };

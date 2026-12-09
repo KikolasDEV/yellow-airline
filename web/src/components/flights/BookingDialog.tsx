@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useTranslation } from 'react-i18next';
 import toast from 'react-hot-toast';
 import { useSession } from '@/components/providers/SessionProvider';
+import { DemoNotice } from '@/components/layout/DemoNotice';
 import type { Flight } from '@/types/flight';
 
 interface Seat { number: string; supplement: number; available: boolean }
@@ -69,6 +70,7 @@ export function BookingDialog({ flight, onClose }: { flight: Flight; onClose: ()
       <p>{t('seat_supplement')}: {(extras / 100).toFixed(2)} €</p>
       <p className="text-2xl font-bold">{t('estimated_total')}: {(total / 100).toFixed(2)} €</p>
       <p className="section-copy text-sm">{t('price_note')}</p>
+      <DemoNotice compact />
       <button className="cta-primary w-full justify-center" disabled={!valid || busy} onClick={() => void pay()}>{busy ? t('loading') : user ? t('continue_payment') : t('login')}</button>
     </div>
   </dialog>;

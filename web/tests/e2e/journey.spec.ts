@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { readFile } from 'node:fs/promises';
 
 const flight = { id: 1, origin: 'Madrid', destination: 'Roma', departureTime: '2030-06-05T12:00:00Z', finalPrice: 100, basePrice: 100, price: 100, availableSeats: 10, capacity: 180 };
 
@@ -17,6 +18,7 @@ test('searches flights, selects real API seats and sends them to checkout', asyn
   await page.route('**/api/payments/session?*', (route) => route.fulfill({ json: { status: 'PAID' } }));
   await page.goto('/');
   await page.getByRole('button', { name: 'Elegir vuelo' }).click();
+  await expect(page.getByRole('dialog')).toContainText('sin cargos ni billetes reales');
   await expect(page.getByRole('button', { name: '1B · 18.00 EUR' })).toBeDisabled();
   await page.getByRole('button', { name: '1A · 18.00 EUR' }).click();
   await page.getByRole('button', { name: 'Continuar en Stripe' }).click();
@@ -48,6 +50,9 @@ test('downloads a boarding pass with the correct total', async ({ page }) => {
   const download = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Descargar pase PDF' }).click();
   expect((await download).suggestedFilename()).toBe('boarding-pass-YA-TEST.pdf');
+  const path = await (await download).path();
+  expect(path).not.toBeNull();
+  expect((await readFile(path!)).toString('latin1')).toContain('DEMO - Sin cargos ni billetes reales');
 });
 test('keeps the mobile booking dialog accessible and closes with Escape', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
@@ -60,5 +65,15 @@ test('keeps the mobile booking dialog accessible and closes with Escape', async 
   await expect(page.getByRole('dialog')).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(page.getByRole('dialog')).toHaveCount(0);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+});
+
+test('shows a bilingual sandbox notice on mobile with reduced motion', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/');
+  await expect(page.getByRole('complementary', { name: 'Demo de portfolio' })).toContainText('sin cargos ni billetes reales');
+  await page.getByRole('button', { name: 'Switch to English' }).click();
+  await expect(page.getByRole('complementary', { name: 'Portfolio demo' })).toContainText('no real charges or tickets');
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 });
