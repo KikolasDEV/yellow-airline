@@ -2,7 +2,9 @@
 
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { useTranslation } from 'react-i18next';
+import Link from 'next/link';
 import { BookingDialog } from './BookingDialog';
+import { Icon } from '@/components/ui/Icon';
 import type { Flight } from '@/types/flight';
 
 const subscribe = (notify: () => void) => {
@@ -11,6 +13,10 @@ const subscribe = (notify: () => void) => {
   return () => { window.removeEventListener('storage', notify); window.removeEventListener('destination-changed', notify); };
 };
 const readDestination = () => { try { return localStorage.getItem('yellow-airline-destination') ?? ''; } catch { return ''; } };
+
+const destinationPhotos: Record<string, string> = {
+  Roma: 'roma', Rome: 'roma', París: 'paris', Paris: 'paris', Barcelona: 'barcelona', Madrid: 'madrid',
+};
 
 export const FlightInventory = () => {
   const { t, i18n } = useTranslation();
@@ -53,53 +59,91 @@ export const FlightInventory = () => {
     } catch { /* Optional preference. */ }
   };
 
-  return <div className="space-y-10 pb-8">
-    <section className="hero-shell p-6 md:p-10">
-      <p className="eyebrow text-yellow-300">Yellow Airline / Gold</p>
-      <h1 className="display-title mt-5 max-w-3xl text-5xl text-white md:text-7xl">{t('travel_title')}</h1>
-      <p className="mt-5 max-w-xl leading-8 text-white/75">{t('travel_copy')}</p>
-      <div className="mt-8 grid gap-4 md:grid-cols-[1fr_1fr_1fr_auto]">
-        <label className="space-y-2"><span className="micro-label text-white/75">{t('search_origin')}</span>
-          <input className="input-shell" list="origins" value={origin} onChange={(event) => setOrigin(event.target.value)} placeholder={t('any_city')} />
-        </label>
-        <label className="space-y-2"><span className="micro-label text-white/75">{t('search_destination')}</span>
-          <input className="input-shell" list="destinations" value={destination} onChange={(event) => setDestination(event.target.value)} placeholder={t('any_city')} />
-        </label>
-        <label className="space-y-2"><span className="micro-label text-white/75">{t('search_date')}</span>
-          <input className="input-shell" type="date" value={date} onChange={(event) => setDate(event.target.value)} />
-        </label>
-        <button className="cta-secondary self-end" onClick={() => { setOrigin(''); setDestination(''); setDate(''); }}>{t('clear_filters')}</button>
+  return <div className="home-page">
+    <section className="travel-hero" aria-labelledby="travel-heading">
+      <div className="hero-inner content-width">
+        <div className="search-panel">
+          <div className="search-panel-heading"><span><Icon name="plane" />{t('nav_flights')}</span><span>{t('one_way_label')}</span></div>
+          <div className="search-fields">
+            <label className="search-field"><Icon name="plane" /><span><span className="search-label">{t('search_origin')}</span>
+              <input list="origins" value={origin} onChange={(event) => setOrigin(event.target.value)} placeholder={t('origin_placeholder')} />
+            </span></label>
+            <label className="search-field"><Icon name="pin" /><span><span className="search-label">{t('search_destination')}</span>
+              <input list="destinations" value={destination} onChange={(event) => setDestination(event.target.value)} placeholder={t('destination_placeholder')} />
+            </span></label>
+            <label className="search-field"><Icon name="calendar" /><span><span className="search-label">{t('search_date')}</span>
+              <input type="date" value={date} onChange={(event) => setDate(event.target.value)} />
+            </span></label>
+            <button className="search-clear" onClick={() => { setOrigin(''); setDestination(''); setDate(''); }}><Icon name="close" />{t('clear_filters')}</button>
+          </div>
+          <datalist id="origins">{[...new Set(flights.map((flight) => flight.origin))].map((city) => <option key={city}>{city}</option>)}</datalist>
+          <datalist id="destinations">{[...new Set(flights.map((flight) => flight.destination))].map((city) => <option key={city}>{city}</option>)}</datalist>
+          <p className="search-help">{t('instant_filters')}</p>
+        </div>
+        <div className="hero-message">
+          <p className="hero-eyebrow"><span />{t('hero_eyebrow')}</p>
+          <h1 id="travel-heading">{t('travel_title')}<em>{t('travel_title_accent')}</em></h1>
+          <p className="hero-copy">{t('travel_copy')}</p>
+          <a className="cta-primary hero-cta" href="#offers-section">{t('explore_destinations')}<Icon name="arrow" /></a>
+        </div>
+        <div className="hero-bottom"><span>YELLOW AIRLINE — {t('hero_signoff')}</span><span className="hero-bottom-right"><Icon name="globe" />{t('hero_out_there')}</span></div>
       </div>
-      <datalist id="origins">{[...new Set(flights.map((flight) => flight.origin))].map((city) => <option key={city}>{city}</option>)}</datalist>
-      <datalist id="destinations">{[...new Set(flights.map((flight) => flight.destination))].map((city) => <option key={city}>{city}</option>)}</datalist>
-      <p className="mt-5 text-sm text-white/60">{t('one_way_note')}</p>
-      <div className="mt-4 flex flex-wrap gap-2" aria-label={t('available_dates')}>
-        {days.map((day) => <button key={day} className="booking-chip" aria-pressed={date === day} onClick={() => setDate(day)}>
-          {new Date(`${day}T12:00:00Z`).toLocaleDateString(locale, { day: 'numeric', month: 'short', timeZone: 'UTC' })}
+    </section>
+
+    <div className="journey-benefits">
+      <div className="content-width benefits-grid">
+        <div><Icon name="plane" /><span>{t('benefit_routes')}</span></div>
+        <div><Icon name="seat" /><span>{t('benefit_seats')}</span></div>
+        <div><Icon name="ticket" /><span>{t('benefit_bookings')}</span></div>
+      </div>
+    </div>
+
+    <section id="offers-section" className="destinations-section content-width" aria-labelledby="destinations-heading">
+      <div className="section-heading">
+        <div><p className="eyebrow">{t('discover')}</p><h2 id="destinations-heading" className="section-title">{t('discover_title')}</h2></div>
+        <p className="section-heading-copy">{t('discover_copy')}</p>
+      </div>
+      {loading && <div className="destination-skeletons" role="status" aria-label={t('loading')}>{[0, 1, 2, 3].map((item) => <div key={item} />)}</div>}
+      {!loading && error && <p className="empty-state" role="alert">{t('flights_error')}</p>}
+      {!loading && !error && !destinations.length && <p className="empty-state">{t('no_flights')}</p>}
+      <div className="destination-grid">
+        {destinations.map((city, index) => <button key={city} className="destination-card" aria-pressed={destination === city} onClick={() => { setDestination(city); setDate(''); }}>
+          <span className="destination-photo" style={{ backgroundImage: `url('/images/${destinationPhotos[city] ?? 'escape'}.webp')` }} aria-hidden="true"><span className="destination-index">0{index + 1}</span><span className="destination-arrow"><Icon name="arrow" /></span></span>
+          <span className="destination-details"><span><span className="destination-kicker">{t('destination')}</span><span className="destination-name">{city}</span></span>
+            <span className="destination-price"><span>{t('from_label')}</span><strong>{new Intl.NumberFormat(locale, { style: 'currency', currency: 'EUR', maximumFractionDigits: 2 }).format(Math.min(...flights.filter((flight) => flight.destination === city).map((flight) => flight.finalPrice)))}</strong><small>{t('per_person_short')}</small></span>
+          </span>
         </button>)}
       </div>
     </section>
-    <section id="offers-section" className="space-y-4">
-      <p className="eyebrow">{t('discover')}</p>
-      <h2 className="section-title text-3xl">{t('discover_title')}</h2>
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        {destinations.map((city) => <button key={city} className="surface-card p-6 text-left" onClick={() => { setDestination(city); setDate(''); }}>
-          <span className="micro-label">{t('destination')}</span><span className="display-title mt-3 block text-3xl">{city} ↗</span>
-          <span className="mt-4 block text-sm text-[var(--text-secondary)]">{t('from_price', { price: Math.min(...flights.filter((flight) => flight.destination === city).map((flight) => flight.finalPrice)).toFixed(2) })}</span>
-        </button>)}
+
+    <section id="inventory-section" className="inventory-section" aria-labelledby="flights-heading">
+      <div className="content-width">
+        <div className="section-heading"><div><p className="eyebrow">{t('flight_eyebrow')}</p><h2 id="flights-heading" className="section-title">{t('available_flights')}</h2></div><span className="results-count" aria-live="polite">{t('results_count', { count: matches.length })}</span></div>
+        <p className="one-way-note">{t('one_way_note')}</p>
+        <div className="date-strip" aria-label={t('available_dates')}>
+          <Icon name="calendar" />
+          {days.map((day) => <button key={day} className="booking-chip" aria-pressed={date === day} onClick={() => setDate(day)}>
+            {new Date(`${day}T12:00:00Z`).toLocaleDateString(locale, { day: 'numeric', month: 'short', timeZone: 'UTC' })}
+          </button>)}
+        </div>
+        {loading && <p className="empty-state" role="status">{t('loading')}</p>}
+        {error && <p className="empty-state" role="alert">{t('flights_error')}</p>}
+        {!loading && !error && !matches.length && <div className="empty-state"><Icon name="plane" /><p>{t('no_flights')}</p></div>}
+        <div className="flight-list">{matches.map((flight) => <article key={flight.id} className="flight-card">
+          <div className="flight-airline"><span className="flight-brand-icon"><Icon name="plane" /></span><span>yellowairline<span>{t('one_way_label')}</span></span></div>
+          <div className="flight-route"><div><span className="flight-city">{flight.origin}</span><span className="flight-time">{new Date(flight.departureTime).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit', timeZone: 'UTC' })} <small>UTC</small></span></div><span className="flight-path" aria-hidden="true"><span /><Icon name="plane" /><span /></span><div><h3 className="flight-city">{flight.destination}</h3><span className="flight-date">{new Date(flight.departureTime).toLocaleDateString(locale, { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })}</span></div></div>
+          <p className="flight-availability"><span />{t('seats_left', { count: flight.availableSeats })}</p>
+          <div className="flight-price"><strong>{new Intl.NumberFormat(locale, { style: 'currency', currency: 'EUR' }).format(flight.finalPrice)}</strong><span>{t('per_person')}</span></div>
+          <button className="cta-primary flight-book" disabled={flight.availableSeats < 1} onClick={() => choose(flight)}>{t('book_flight')}<Icon name="arrow" /></button>
+        </article>)}</div>
       </div>
     </section>
-    <section id="inventory-section" className="space-y-5">
-      <div className="flex flex-wrap items-end justify-between gap-3"><h2 className="section-title text-3xl">{t('available_flights')}</h2><p aria-live="polite">{t('results_count', { count: matches.length })}</p></div>
-      {loading && <p role="status">{t('loading')}</p>}
-      {error && <p role="alert">{t('flights_error')}</p>}
-      {!loading && !error && !matches.length && <p className="surface-card p-8">{t('no_flights')}</p>}
-      <div className="grid gap-5 lg:grid-cols-2">{matches.map((flight) => <article key={flight.id} className="surface-card p-6">
-        <div className="flex items-start justify-between gap-4"><div><p className="micro-label">{flight.origin} →</p><h3 className="display-title mt-3 text-4xl">{flight.destination}</h3></div><span className="promo-badge">{flight.finalPrice.toFixed(2)} €</span></div>
-        <p className="mt-5 text-[var(--text-secondary)]">{new Date(flight.departureTime).toLocaleString(locale, { timeZone: 'UTC' })} UTC</p>
-        <p className="mt-3 text-sm">{t('seats_left', { count: flight.availableSeats })} · {t('per_person')}</p>
-        <button className="cta-primary mt-6 w-full justify-center" disabled={flight.availableSeats < 1} onClick={() => choose(flight)}>{t('book_flight')}</button>
-      </article>)}</div>
+
+    <section className="gold-section content-width" aria-labelledby="gold-heading">
+      <div className="gold-banner">
+        <div className="gold-banner-copy"><p className="eyebrow">YELLOW GOLD</p><h2 id="gold-heading">{t('gold_title')}<br /><span>{t('gold_title_accent')}</span></h2><p>{t('gold_copy')}</p><Link className="cta-dark" href="/vip">{t('join_vip_cta')}<Icon name="arrow" /></Link></div>
+        <div className="gold-art" aria-hidden="true"><span className="gold-orbit gold-orbit-one" /><span className="gold-orbit gold-orbit-two" /><span className="gold-art-word">let’s<br />go.</span><Icon name="plane" className="gold-art-plane" /><span className="gold-art-caption">YELLOW GOLD / YOUR NEXT CHAPTER</span></div>
+      </div>
     </section>
     {selected && <BookingDialog flight={selected} onClose={() => setSelected(null)} />}
   </div>;

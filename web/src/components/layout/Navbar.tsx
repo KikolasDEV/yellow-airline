@@ -7,6 +7,7 @@ import toast from 'react-hot-toast';
 import { useTranslation } from 'react-i18next';
 import { ThemeToggle } from './ThemeToggle';
 import { useSession } from '@/components/providers/SessionProvider';
+import { Icon } from '@/components/ui/Icon';
 
 export const Navbar = () => {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
@@ -20,7 +21,7 @@ export const Navbar = () => {
     const scrollToTarget = () => {
       window.requestAnimationFrame(() => {
         const target = document.getElementById(sectionId);
-        target?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        target?.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth', block: 'start' });
       });
     };
 
@@ -51,88 +52,78 @@ export const Navbar = () => {
   const isLoggedIn = Boolean(sessionUser);
   const userLabel = sessionUser?.name ?? sessionUser?.email;
 
-  return (
-    <nav className="navbar-shell fixed inset-x-0 top-0 z-40 px-4 py-4 md:px-6 lg:px-8">
-      <div className="mx-auto flex max-w-[1440px] flex-col gap-3">
-        <div className="flex items-center justify-between gap-4 rounded-[1.75rem] border border-[var(--border-soft)] bg-[color-mix(in_srgb,var(--surface-elevated)_88%,transparent_12%)] px-4 py-3 shadow-[var(--shadow-soft)] backdrop-blur-2xl md:px-6">
-          <Link href="/" className="flex min-w-0 items-center gap-3 transition-transform hover:scale-[1.01]">
-            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[var(--accent)] text-lg font-black text-slate-950 shadow-[0_16px_30px_rgba(244,197,28,0.28)]">
-              YA
-            </span>
-            <span className="min-w-0">
-              <span className="hidden truncate text-sm font-semibold tracking-[0.18em] text-[var(--text-muted)] min-[440px]:block md:text-xs">{t('nav_editorial_cabin')}</span>
-              <span className="display-title block truncate text-[1.5rem] text-[var(--text-primary)] min-[440px]:text-[1.9rem] md:text-[2rem]">
-                Yellow Airline <span className="text-[var(--accent-strong)]">Gold</span>
-              </span>
-            </span>
+  return (<>
+    <a className="skip-link" href="#main-content">{t('skip_content')}</a>
+    <nav className="navbar-shell" aria-label={t('main_navigation')}>
+      <div className="nav-container">
+        <div className="nav-row">
+          <Link href="/" className="brand" aria-label="Yellow Airline">
+            <span className="brand-symbol"><Icon name="plane" /></span>
+            <span className="brand-wordmark">yellow<span>airline</span><i aria-hidden="true">.</i></span>
           </Link>
 
-          <div className="hidden items-center gap-5 lg:flex">
-            {isLoggedIn && <Link href="/my-bookings" className="nav-link">{t('my_bookings')}</Link>}
-            <button type="button" className="nav-link" onClick={() => jumpToSection('offers-section')}>
-              {t('nav_offers')}
-            </button>
+          <div className="nav-desktop">
             <button type="button" className="nav-link" onClick={() => jumpToSection('inventory-section')}>
               {t('nav_flights')}
             </button>
-            {!isLoadingSession && isLoggedIn && userLabel && (
-              <span className="rounded-full border border-[var(--border-soft)] px-3 py-2 text-xs font-bold text-[var(--text-primary)]">
-                {t('greeting')}, {userLabel}
-              </span>
-            )}
+            <button type="button" className="nav-link" onClick={() => jumpToSection('offers-section')}>{t('nav_offers')}</button>
+            {isLoggedIn && <Link href="/my-bookings" className="nav-link">{t('my_bookings')}</Link>}
+            <Link href="/vip" className="nav-link">Yellow Gold</Link>
           </div>
 
-          <div className="flex items-center gap-2 md:gap-3">
+          <div className="nav-actions">
             <ThemeToggle />
-            <div className="lang-switch" role="group" aria-label="Language selector">
+            <div className="lang-switch" role="group" aria-label={t('language_selector')}>
               <button
                 type="button"
                 onClick={() => setLanguage('es')}
                 className={activeLanguage === 'es' ? 'lang-flag lang-flag-active' : 'lang-flag'}
-                aria-label="Cambiar a espanol"
+                aria-label="Cambiar a español"
+                aria-pressed={activeLanguage === 'es'}
               >
-                🇪🇸
+                ES
               </button>
               <button
                 type="button"
                 onClick={() => setLanguage('en')}
                 className={activeLanguage === 'en' ? 'lang-flag lang-flag-active' : 'lang-flag'}
                 aria-label="Switch to English"
+                aria-pressed={activeLanguage === 'en'}
               >
-                🇬🇧
+                EN
               </button>
             </div>
             {isLoggedIn ? (
-              <div className="hidden lg:block">
-                <button onClick={handleLogout} className="cta-secondary px-4 py-3 text-[0.72rem]">
+              <div className="nav-account">
+                {!isLoadingSession && userLabel && <span className="nav-greeting">{t('greeting')}, {userLabel}</span>}
+                <button onClick={handleLogout} className="cta-secondary nav-login">
                   {t('logout')}
                 </button>
               </div>
             ) : (
-              <div className="hidden items-center gap-2 lg:flex">
-                <button onClick={() => router.push('/login')} className="cta-secondary px-4 py-3 text-[0.72rem]">
-                  {t('login')}
-                </button>
-                <button onClick={() => router.push('/vip')} className="cta-primary px-4 py-3 text-[0.72rem]">
-                  {t('become_vip')}
+              <div className="nav-account">
+                <button onClick={() => router.push('/login')} className="cta-primary nav-login">
+                  <Icon name="user" />{t('login')}
                 </button>
               </div>
             )}
-            <div className="lg:hidden">
+            <div className="nav-mobile-toggle">
               <button
                 type="button"
                 className="icon-button"
                 onClick={() => setIsMenuOpen((currentValue) => !currentValue)}
                 aria-label={t('nav_menu')}
+                aria-expanded={isMenuOpen}
+                aria-controls="mobile-navigation"
               >
-                <span className="text-lg">{isMenuOpen ? '×' : '≡'}</span>
+                <Icon name={isMenuOpen ? 'close' : 'menu'} />
               </button>
             </div>
           </div>
         </div>
 
         {isMenuOpen && (
-          <div className="mobile-menu-panel px-4 py-4 lg:hidden">
+          <div id="mobile-navigation" className="mobile-menu-panel">
             <div className="flex flex-col gap-3">
               {!isLoadingSession && isLoggedIn && userLabel && (
                 <div className="rounded-[1.25rem] border border-[var(--border-soft)] px-4 py-3 text-sm text-[var(--text-primary)]">
@@ -197,5 +188,5 @@ export const Navbar = () => {
         )}
       </div>
     </nav>
-  );
+  </>);
 };

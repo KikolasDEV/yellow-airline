@@ -1,32 +1,35 @@
 'use client';
 
 import { useTranslation } from 'react-i18next';
+import Link from 'next/link';
+import { Icon } from '@/components/ui/Icon';
 
 export const Footer = () => {
   const { t } = useTranslation();
 
   return (
-    <footer className="relative z-10 px-4 pb-6 md:px-6 md:pb-8 lg:px-8 lg:pb-10">
-      <div className="section-frame mx-auto max-w-[1440px] px-5 py-6 md:px-7 md:py-7">
-        <div className="relative z-10 grid gap-6 md:grid-cols-[1.3fr_repeat(2,minmax(0,1fr))]">
-          <div className="space-y-3">
-            <p className="footer-label">Yellow Airline Gold</p>
-            <p className="display-title text-[2rem] text-[var(--text-primary)] md:text-[2.35rem]">{t('layout_footer_title')}</p>
-            <p className="max-w-xl text-sm leading-7 text-[var(--text-secondary)]">{t('layout_footer_copy')}</p>
+    <footer className="site-footer">
+      <div className="content-width">
+        <div className="footer-grid">
+          <div>
+            <Link href="/" className="brand footer-brand" aria-label="Yellow Airline"><span className="brand-symbol"><Icon name="plane" /></span><span className="brand-wordmark">yellow<span>airline</span><i aria-hidden="true">.</i></span></Link>
+            <p className="footer-tagline">{t('footer_tagline')}</p>
+            <p className="footer-copy">{t('layout_footer_copy')}</p>
           </div>
-          <div className="space-y-2 text-sm text-[var(--text-secondary)]">
-            <p className="footer-label">{t('layout_footer_product')}</p>
-            <p>{t('layout_footer_product_discovery')}</p>
-            <p>{t('layout_footer_product_vip')}</p>
-            <p>{t('layout_footer_product_bookings')}</p>
-          </div>
-          <div className="space-y-2 text-sm text-[var(--text-secondary)] md:text-right">
-            <p className="footer-label">{t('layout_footer_edition')}</p>
-            <p>{t('layout_footer_responsive')}</p>
-            <p>{t('layout_footer_modes')}</p>
-            <p>© 2026 Yellow Airline Gold</p>
-          </div>
+          <nav className="footer-links" aria-label={t('footer_explore')}>
+            <p className="footer-label">{t('footer_explore')}</p>
+            <Link href="/#inventory-section">{t('nav_flights')}</Link>
+            <Link href="/#offers-section">{t('nav_offers')}</Link>
+            <Link href="/my-bookings">{t('my_bookings')}</Link>
+          </nav>
+          <nav className="footer-links" aria-label="Yellow Gold">
+            <p className="footer-label">Yellow Gold</p>
+            <Link href="/vip">{t('join_vip_cta')}</Link>
+            <Link href="/login">{t('login')}</Link>
+            <span className="footer-small">{t('footer_account_copy')}</span>
+          </nav>
         </div>
+        <div className="footer-bottom"><span>© 2026 Yellow Airline</span><span className="footer-signoff">{t('footer_signoff')}<Icon name="plane" /></span></div>
       </div>
     </footer>
   );

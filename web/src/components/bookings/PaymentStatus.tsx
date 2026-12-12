@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Icon } from '@/components/ui/Icon';
 
 export function PaymentStatus({ sessionId, cancel = false }: { sessionId?: string; cancel?: boolean }) {
   const { t } = useTranslation();
@@ -33,7 +34,8 @@ export function PaymentStatus({ sessionId, cancel = false }: { sessionId?: strin
     } catch { setError(true); }
     finally { setBusy(false); }
   };
-  return <section className="section-frame mx-auto max-w-3xl space-y-6 p-8 text-center">
+  return <section className="section-frame payment-status-panel mx-auto max-w-3xl space-y-6 text-center">
+    <span className="payment-status-icon"><Icon name={status === 'PAID' ? 'check' : cancel ? 'close' : 'ticket'} /></span>
     <p className="eyebrow">Yellow Airline / Checkout</p>
     <h1 className="section-title text-4xl">{t(status === 'PAID' ? 'payment_verified' : cancel ? 'cancel_title' : 'checking_payment')}</h1>
     <p role="status" className="section-copy">{error || !sessionId ? t('payment_unavailable') : status === 'EXPIRED' ? t('cancelled') : status === 'REVIEW' ? t('REVIEW') : status === 'PAID' ? t('bookings_copy') : t(cancel ? 'cancel_copy' : 'payment_pending')}</p>

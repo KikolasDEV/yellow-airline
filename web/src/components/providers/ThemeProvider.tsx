@@ -12,12 +12,12 @@ const subscribe = (notify: () => void) => {
   return () => { window.removeEventListener('storage', notify); window.removeEventListener('theme-changed', notify); };
 };
 const readTheme = (): 'light' | 'dark' => {
-  try { return localStorage.getItem(STORAGE_KEY) === 'light' ? 'light' : 'dark'; }
-  catch { return 'dark'; }
+  try { return localStorage.getItem(STORAGE_KEY) === 'dark' ? 'dark' : 'light'; }
+  catch { return 'light'; }
 };
 
 export const ThemeProvider = ({ children }: { children: ReactNode }) => {
-  const theme = useSyncExternalStore<'light' | 'dark'>(subscribe, readTheme, () => 'dark');
+  const theme = useSyncExternalStore<'light' | 'dark'>(subscribe, readTheme, () => 'light');
   useEffect(() => { document.documentElement.dataset.theme = theme; }, [theme]);
   const value = useMemo<ThemeContextValue>(() => ({
     theme, isDark: theme === 'dark',

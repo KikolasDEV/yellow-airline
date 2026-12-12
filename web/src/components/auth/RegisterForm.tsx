@@ -49,7 +49,7 @@ export const RegisterForm = () => {
   return (
     <form onSubmit={onSubmit} className="surface-card space-y-4 p-6 md:p-8 lg:p-10 text-left">
       <div className="space-y-3">
-        <p className="eyebrow">VIP</p>
+        <p className="eyebrow">Yellow Gold</p>
         <h2 className="section-title text-[2rem] md:text-[2.6rem]">{t('vip_title')}</h2>
         <p className="section-copy max-w-2xl">{t('vip_description')}</p>
       </div>

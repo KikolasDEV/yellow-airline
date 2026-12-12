@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next';
 import toast from 'react-hot-toast';
 import { bookingTotal } from '@/lib/seats';
 import { useDemoMode } from '@/components/providers/DemoModeProvider';
+import { Icon } from '@/components/ui/Icon';
 
 interface BookingItem {
   id: number; bookingReference: string; status: string; finalPrice: number; currency: string;
@@ -60,20 +61,26 @@ export const MyBookingsPanel = () => {
     } catch { toast.error(t('pass_error')); }
   };
   return <div className="space-y-6">
-    <section className="section-frame space-y-4 p-8"><p className="eyebrow">Yellow Gold</p><h1 className="section-title text-4xl">{t('my_trips')}</h1><p className="section-copy">{t('bookings_copy')}</p></section>
+    <section className="section-frame bookings-intro"><div><p className="eyebrow">Yellow Gold</p><h1 className="section-title">{t('my_trips')}</h1><p className="section-copy mt-4">{t('bookings_copy')}</p></div><span className="bookings-intro-icon"><Icon name="ticket" /></span></section>
     {loading && <p role="status">{t('loading')}</p>}
     {unauthorized && <Link className="cta-primary" href="/login">{t('login')}</Link>}
     {error && <p role="alert">{t('bookings_error')}</p>}
-    {!loading && !error && !unauthorized && !bookings.length && <p className="surface-card p-8">{t('no_bookings')}</p>}
-    {bookings.map((booking) => <article key={booking.id} className="surface-card space-y-4 p-6">
-      <p className="micro-label">{booking.bookingReference} · {t(booking.status)}</p>
-      <h2 className="section-title text-3xl">{booking.flight.origin} → {booking.flight.destination}</h2>
-      <p>{t('departure')}: {new Date(booking.flight.departureTime).toLocaleString(i18n.language, { timeZone: 'UTC' })} UTC</p>
-      <p>{t('passengers')}: {booking.adults} {t('adults')} / {booking.children} {t('children')} / {booking.infants} {t('infants')}</p>
-      <p>{t('selected_seats')}: {booking.selectedSeats?.join(', ') || t('legacy_seats')}</p>
-      <p>{t('unit_price')}: {money(Math.round(booking.finalPrice * 100), booking.currency)}</p>
-      <p className="text-xl font-bold">{t('paid_total')}: {money(bookingTotal(booking), booking.currency)}</p>
-      {booking.status === 'PAID' && <button className="cta-primary" onClick={() => void download(booking)}>{t('download_pass')}</button>}
+    {!loading && !error && !unauthorized && !bookings.length && <div className="empty-state"><Icon name="ticket" /><p>{t('no_bookings')}</p></div>}
+    {bookings.map((booking) => <article key={booking.id} className="surface-card reservation-card">
+      <div>
+        <div className="reservation-meta"><span className="reservation-reference">{booking.bookingReference}</span><span className="reservation-status">{t(booking.status)}</span></div>
+        <h2 className="section-title">{booking.flight.origin} → {booking.flight.destination}</h2>
+        <div className="reservation-info">
+          <p>{t('departure')}: {new Date(booking.flight.departureTime).toLocaleString(i18n.language, { timeZone: 'UTC' })} UTC</p>
+          <p>{t('passengers')}: {booking.adults} {t('adults')} / {booking.children} {t('children')} / {booking.infants} {t('infants')}</p>
+          <p>{t('selected_seats')}: {booking.selectedSeats?.join(', ') || t('legacy_seats')}</p>
+        </div>
+      </div>
+      <div className="reservation-payment">
+        <p>{t('unit_price')}: {money(Math.round(booking.finalPrice * 100), booking.currency)}</p>
+        <p className="reservation-total">{t('paid_total')}: {money(bookingTotal(booking), booking.currency)}</p>
+        {booking.status === 'PAID' && <button className="cta-primary" onClick={() => void download(booking)}><Icon name="ticket" />{t('download_pass')}</button>}
+      </div>
     </article>)}
   </div>;
 };

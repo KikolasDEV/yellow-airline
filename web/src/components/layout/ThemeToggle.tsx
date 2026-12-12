@@ -1,6 +1,5 @@
 'use client';
 
-import { motion } from 'framer-motion';
 import { useTranslation } from 'react-i18next';
 import { useTheme } from '@/hooks/useTheme';
 
@@ -9,17 +8,15 @@ export const ThemeToggle = () => {
   const { t } = useTranslation();
 
   return (
-    <motion.button
+    <button
       type="button"
-      whileTap={{ scale: 0.94 }}
-      whileHover={{ y: -1 }}
       onClick={toggleTheme}
       className="icon-button"
       aria-label={isDark ? t('theme_toggle_light') : t('theme_toggle_dark')}
     >
-      <motion.span className="text-base" animate={{ rotate: isDark ? 0 : 180 }} transition={{ duration: 0.35, ease: 'easeOut' }}>
+      <span className="text-base" aria-hidden="true">
         {isDark ? '☀' : '☾'}
-      </motion.span>
-    </motion.button>
+      </span>
+    </button>
   );
 };
