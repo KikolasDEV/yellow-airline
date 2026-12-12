@@ -1,116 +1,102 @@
 # Arquitectura
 
-Actualizada tras retirar legacy el **2026-12-12**.
-El estado remoto se describe por separado en [estado actual](estado-actual.md).
+## Visión general
 
-## Una aplicación unificada
-
-| Directorio | Responsabilidad | Situación |
-| --- | --- | --- |
-| `web/` | Next.js App Router: UI, Route Handlers, autenticación, dominio y persistencia | Línea principal y destino Vercel |
-| `docs/archive/` | Changelogs y guía histórica | Referencia sin procesos ejecutables |
-
-No hay workspace npm raíz: instalar y ejecutar solo dentro de `web/`.
-Las aplicaciones legacy se retiraron; sus migraciones compartidas permanecen en `web/`.
+Yellow Airline es una aplicación unificada: la interfaz y la API comparten origen
+y despliegue. PostgreSQL conserva usuarios, inventario, pedidos y reservas;
+Stripe gestiona el checkout y comunica su resultado mediante eventos firmados.
 
 ```text
-Publicado en el corte autorizado del 2026-12-09/10:
-Navegador -> Next.js en Vercel (web/)
-                  |-> Prisma -> Prisma Postgres yellow-airline-demo (Free, París)
-                  |-> Stripe Checkout sandbox
-Stripe webhook --> Route Handler firmado -> transacción PostgreSQL
-Cron protegido --> conciliación de compras conocidas
+Navegador ──→ Next.js en Vercel
+                   ├── Páginas y componentes
+                   ├── Route Handlers ──→ Servicios de dominio ──→ PostgreSQL
+                   └── Checkout ──→ Stripe
+                                      │
+Webhook firmado ←─────────────────────┘
+       └──→ Validación e integración transaccional del pago
 
-Sistema histórico:
-Navegador -> React/Vite en Vercel (client/)
-                  -> Express en Railway (server/) -> PostgreSQL antiguo
-Stripe webhook ---------------------------------> Express
+Cron autenticado ──→ Conciliación de compras conocidas
 ```
 
-«Solo Vercel» significa un único despliegue de aplicación sin backend Railway: PostgreSQL
-sigue siendo un servicio gestionado mediante integración y Stripe un proveedor externo.
-La base definitiva es **yellow-airline-demo**; **yellow-airline-staging** sigue separada,
-sin datos históricos. Los servicios legacy permanecen pausados y sin Git; su código está en la
-historia del repositorio, no en el árbol activo.
+La aplicación reside en `web/`. No necesita un backend Express independiente
+ni una instalación npm en la raíz.
 
-## Organización de web/
+## Organización
 
-- `src/app/`: páginas, layout y API del mismo origen.
-- `src/components/`: UI, shell y providers de sesión, idioma y tema.
-- `src/modules/`: servicios y esquemas por dominio (`auth`, `flights`, `bookings`, `payments`).
-- `src/lib/`: entorno, Prisma, Stripe, precios, asientos y seguridad de peticiones.
-- `src/middleware/auth.ts`: helper de autorización de handlers, **no** interceptor Next.js.
-- `prisma/`: esquema, seis migraciones aplicadas en la base definitiva; seed demo solo no productivo.
-- `scripts/`: entorno, migración aprobada, verificación y conciliación.
-- `tests/integration/`, `tests/e2e/` y tests junto al código: integración, navegador y unitarios.
+| Directorio | Responsabilidad |
+| --- | --- |
+| `src/app/` | Páginas, layout y API del mismo origen |
+| `src/components/` | Interfaz, navegación y providers de sesión, idioma y tema |
+| `src/modules/` | Servicios y validaciones por dominio: auth, flights, bookings y payments |
+| `src/lib/` | Entorno, persistencia, precios, asientos y seguridad de peticiones |
+| `src/middleware/auth.ts` | Helper de autorización utilizado por los handlers |
+| `prisma/` | Esquema y migraciones de base de datos |
+| `scripts/` | Validación de configuración, migraciones, verificación y conciliación |
+| `tests/` | Integración y E2E; los unitarios también conviven con el código que prueban |
 
-Route Handlers usan runtime Node.js para Prisma, bcrypt, JWT y Stripe. Los módulos de servidor
-no se importan en componentes cliente. Leer `web/AGENTS.md` antes de cambiar APIs Next.js.
+Los handlers con acceso a base de datos y pagos utilizan runtime Node.js.
+Los módulos de servidor se mantienen fuera de los componentes cliente.
 
-## Superficie HTTP principal
+## API principal
 
-Rutas bajo `/api`, implementadas en `web/src/app/api/`:
+Las rutas de esta tabla son relativas a `/api`.
 
-| Grupo | Rutas | Contrato |
+| Área | Rutas | Responsabilidad |
 | --- | --- | --- |
-| Autenticación | `/auth/register`, `/auth/login`, `/auth/logout`, `/auth/session` | Cookie HttpOnly y sesión validada |
-| Inventario | `/flights`, `/flights/seats` | Vuelos, precios y asientos disponibles |
-| Reservas | `/bookings`, `/bookings/my-bookings` | No sustituir el checkout por escritura directa; reservas propias |
-| Compras | `/payments/checkout-session`, `/payments/session`, `/payments/cancel` | Crear/reanudar, verificar y cancelar una compra del usuario |
-| Webhook | `/payments/webhook` | Cuerpo original y firma Stripe; confirmación idempotente |
-| Operación | `/health`, `/cron/reconcile` | Salud y conciliación con autorización de cron |
+| Autenticación | `/auth/register`, `/auth/login`, `/auth/logout`, `/auth/session` | Identidad y sesión en cookie HttpOnly |
+| Inventario | `/flights`, `/flights/seats` | Vuelos, precios y disponibilidad |
+| Reservas | `/bookings`, `/bookings/my-bookings` | Reservas del propietario; la creación pasa por checkout |
+| Compras | `/payments/checkout-session`, `/payments/session`, `/payments/cancel` | Crear o reanudar, verificar y cancelar una compra propia |
+| Eventos | `/payments/webhook` | Verificar firma y procesar eventos de forma idempotente |
+| Operación | `/health`, `/cron/reconcile` | Salud del servicio y conciliación autenticada |
 
-Los métodos y validaciones exactos están en cada `route.ts`; esta tabla no autoriza
-operaciones ni implica que estén disponibles remotamente.
+Los métodos HTTP, esquemas y límites están definidos en
+[`web/src/app/api/`](../web/src/app/api).
 
-## Persistencia y compatibilidad
+## Modelo de datos
 
-Fuente: `web/prisma/schema.prisma`.
+Fuente: [`web/prisma/schema.prisma`](../web/prisma/schema.prisma).
 
-- **User**: identidad, contraseña bcrypt, pasaporte e indicador VIP; no exponer datos personales.
-- **Flight**: ruta, salida, precio base y capacidad; fila bloqueada al mutar capacidad/asientos.
-- **Booking**: reserva histórica, pasajeros, referencia, sesión Stripe y precios. Los nuevos
-  `selectedSeats` y `totalAmount` son aditivos; se conservan campos antiguos.
-- **CheckoutOrder**: snapshot inmutable de pasajeros, asientos, importes, moneda, origen y
-  entorno; relación con sesión Stripe y reserva confirmada.
-- **FlightSeat**: exclusión de cada número de asiento por vuelo mediante clave compuesta.
-- **RateLimitBucket**: contadores compartidos entre instancias, almacenados en PostgreSQL.
+- **User:** identidad, hash de contraseña, pasaporte e indicador de pertenencia a Yellow Gold.
+- **Flight:** origen, destino, salida, precio base y capacidad.
+- **CheckoutOrder:** estado de compra y snapshot inmutable de pasajeros, asientos, importes,
+  moneda, entorno y sesión Stripe.
+- **FlightSeat:** asignación de un número de asiento a un pedido, con unicidad por vuelo.
+- **Booking:** reserva confirmada, referencia, viajeros, asientos e importes.
+- **RateLimitBucket:** contadores compartidos entre instancias para limitar peticiones.
 
-`finalPrice` es el precio **unitario** histórico en euros; `totalAmount` es el total nuevo en
-céntimos. No reinterpretar ni reescribir importes antiguos. `CheckoutOrder.stripeMode`
-persiste el modo nuevo; NULL conserva el contrato anterior (producción=live/resto=test),
-incluida la metadata original al reintentar. No se rellena con el modo actual.
+Las ampliaciones del esquema conservan compatibilidad con reservas anteriores.
+`Booking.finalPrice` representa el precio unitario histórico; `totalAmount` guarda
+el total en céntimos. Los pedidos anteriores sin `stripeMode` mantienen su contrato original,
+sin reclasificarse según la configuración actual.
 
 ## Ciclo de una compra
 
 1. El usuario autenticado elige vuelo, viajeros y asientos.
-2. El servidor valida origen, cuerpo y reglas; dentro de transacción bloquea Flight con
-   `SELECT ... FOR UPDATE`, comprueba capacidad y ocupa asientos.
-3. Persiste CheckoutOrder en `CREATING` con precio inmutable antes de llamar a Stripe.
-4. Crea la sesión con idempotencia `checkout:<orderId>` y metadata
-   `app=yellow-airline-web`, `environment`, `orderId`, `stripeMode`; pasa a `OPEN` si procede.
-5. Webhook firmado, consulta de estado o conciliación sincronizan la sesión.
-6. Pago válido crea una única Booking `PAID`; inconsistencias llevan a `REVIEW`.
-7. Solo la expiración confirmada por Stripe libera una retención y pasa a `EXPIRED`.
-8. La UI consulta el estado de una compra propia antes de mostrar confirmación y PDF.
+2. El servidor valida origen, petición y reglas de dominio.
+3. Una transacción bloquea la fila del vuelo con `SELECT … FOR UPDATE`,
+   comprueba capacidad y reserva los asientos.
+4. Se persiste el pedido en `CREATING` antes de contactar con Stripe.
+5. Se crea la sesión con idempotencia `checkout:<orderId>` y metadata de pedido y entorno.
+6. El webhook, la consulta de estado o la conciliación verifican el resultado del proveedor.
+7. Un pago coherente crea una única reserva `PAID`; las inconsistencias pasan a `REVIEW`.
+8. Solo una expiración confirmada por Stripe libera una retención y pasa a `EXPIRED`.
+9. La interfaz consulta una compra propia antes de presentar la confirmación.
 
-No hay garantía de pago por visitar `/success`, ni liberación por reloj local.
-Los estados activos `CREATING`, `OPEN`, `REVIEW` cuentan para disponibilidad.
+Visitar una URL de éxito no acredita un pago. Los pedidos activos `CREATING`, `OPEN`
+y `REVIEW` cuentan para disponibilidad.
 
-## Aislamiento y operación
+## Seguridad y aislamiento
 
-- `APP_URL` fija el origen permitido y los retornos de Stripe; no se deriva del Host recibido.
-- `APP_ENV` es explícito y distinto del scope Production/Preview de Vercel.
-- El código local requiere `STRIPE_MODE` explícito y permite producción+test. Valida claves,
-  livemode y metadata contra el modo persistido, sin perder aislamiento APP_ENV.
-  Live solo se admite en APP_ENV production por compatibilidad; la demo debe usar test.
-  Configuración producción+test y aceptación sandbox ya verificadas en la base definitiva.
-- Webhooks legacy/Next se separan por metadata. No compartir escritores de checkout
-  durante el corte; no usar el mismo sandbox/APP_ENV con bases Next divergentes.
-- Flags de escritura, compras y confirmaciones permiten mantenimiento controlado.
-- Cron definido a las 04:00 UTC, protegido por `CRON_SECRET`; no sustituye webhook ni alertas.
-- Migraciones manuales aprobadas, nunca en build. Backups fuera de Git y recuperación que
-  conserve compras posteriores al cambio.
+- `APP_URL` fija el origen permitido para mutaciones y retornos de checkout.
+- La autenticación y la autorización por propietario se comprueban en el servidor.
+- `APP_ENV` y `STRIPE_MODE` son explícitos e independientes del scope de despliegue.
+- Claves, modo de pago, metadata y pedido persistido deben ser coherentes.
+- La aplicación pública utiliza Stripe en pruebas; los entornos no comparten datos reales
+  ni credenciales productivas.
+- Los flags de escrituras, pagos y confirmaciones permiten mantenimiento controlado.
+- La conciliación autenticada complementa al webhook, sin sustituir sus validaciones.
+- Las migraciones se aplican deliberadamente fuera del build; los secretos no se versionan.
 
-Detalles de reglas: [lógica de negocio](logica-negocio.md).
-Operaciones: [runbook](migration-to-vercel.md). Orden futuro: [próximos pasos](../proximos-pasos.md).
+Lecturas relacionadas: [reglas de negocio](logica-negocio.md),
+[desarrollo local](desarrollo-local.md) y [pruebas](testing.md).

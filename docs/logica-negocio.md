@@ -1,7 +1,7 @@
 # Lógica de negocio
 
-Contrato de **web/** en `d306b12`, documentado el **2026-12-03**.
-Las diferencias legacy están señaladas; no confundir implementación con despliegue.
+Reglas implementadas en `web/` para conservar la coherencia de precios, viajeros,
+asientos y pagos. La [arquitectura](arquitectura.md) describe sus módulos y entidades.
 
 ## Entidades y precios
 
@@ -46,7 +46,6 @@ Fuentes: `web/src/lib/pricing.ts`, `web/src/lib/seats.ts` y servicio de pagos.
 - Existe una restricción de Booking por usuario/vuelo. Una compra abierta del mismo
   usuario/vuelo se reanuda con su snapshot, aunque el nuevo clic envíe otra selección.
 - Un pedido REVIEW no dispara otro pago: exige investigación del operador.
-- No activar a la vez checkout Express y Next sobre el inventario final.
 
 ## Ciclo de compra Next.js
 
@@ -71,13 +70,13 @@ Sesiones desconocidas fallan de forma cerrada; no adoptar una sesión ajena ni s
 
 ### Entorno y modo de pago
 
-El código local requiere **`STRIPE_MODE=test|live`**, independiente de APP_ENV.
+La aplicación requiere **`STRIPE_MODE=test|live`**, independiente de APP_ENV.
 Producción+test está permitido; live solo en producción, nunca para esta demo pública.
 Las claves, livemode y metadata deben coincidir con el modo persistido del pedido.
 Los pedidos previos con `stripeMode=NULL` conservan producción=live/resto=test y pueden
 tener la metadata original sin modo. No se reclasifican con la configuración actual.
 Cancelar, reanudar y conciliar exige entorno y modo compatibles antes de contactar Stripe.
-La sexta migración es aditiva y se aplicó a la base definitiva durante el corte autorizado.
+El campo de modo de pago se incorporó mediante una migración aditiva.
 
 ## Identidad, propiedad y seguridad
 
@@ -98,16 +97,11 @@ La sexta migración es aditiva y se aplicó a la base definitiva durante el cort
   pedido ni repetir el cobro como reparación; puede necesitar devolución/corrección auditada.
 - Cron y script de conciliación ayudan a resolver compras, no sustituyen webhook ni alertas.
 
-## Diferencias del legacy
+## Compatibilidad histórica
 
-React conserva su contrato de token en frontend; Next usa cookie y audiencia propia.
-Express no comprende las retenciones CheckoutOrder/FlightSeat: su capacidad histórica
-se basa en Booking PAID. Por eso un rollback a legacy exige cerrar retenciones y comprobar
-compatibilidad de campos nuevos antes de reabrir compras.
+Las migraciones y campos anteriores se conservan para mantener la interpretación
+de reservas existentes. La aplicación actual utiliza sesión en cookie y autorización
+por propietario; los contratos de autenticación de implementaciones anteriores
+no se convierten automáticamente en una sesión válida.
 
-El legacy tiene controles `LEGACY_WRITES_ENABLED`, `LEGACY_WEBHOOK_ENABLED` y
-`FLIGHT_ADMIN_TOKEN`; no son prueba de que estén configurados remotamente.
-Conservar sus migraciones históricas, pero crear las nuevas solo en `web/`.
-
-Operación y recuperación: [runbook](migration-to-vercel.md).
-Trabajo futuro: [próximos pasos](../proximos-pasos.md).
+Para configurar un entorno aislado, consulta [desarrollo local](desarrollo-local.md).
