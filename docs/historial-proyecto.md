@@ -41,8 +41,8 @@ esta actualización; los commits documentan preparación/configuración, no la s
 ### Releases legacy
 
 Release Please produjo releases por componente, descritos en
-[client/CHANGELOG.md](../client/CHANGELOG.md) y
-[server/CHANGELOG.md](../server/CHANGELOG.md).
+[client/CHANGELOG.md](archive/client-CHANGELOG.md) y
+[server/CHANGELOG.md](archive/server-CHANGELOG.md).
 Los tags `client-1.5.0` y `client-1.6.0` existen, pero sus cambios se revirtieron en
 `69758ac` y `5d90609`; después se generó `client-1.4.1` (`7948a5d`).
 Por ello la versión actual del cliente es **1.4.1**, no el tag numéricamente mayor.

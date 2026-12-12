@@ -63,7 +63,7 @@ excepción documentada y coherente con lockfile/manifests.
 Los jobs legacy pueden generar notas en castellano con Gemini si existe `GEMINI_API_KEY`.
 No es necesario exponer ni crear ese secreto para documentar o ejecutar localmente la app.
 Ver [historial](historial-proyecto.md) para las iteraciones y reversiones.
-Changelogs: [client](../client/CHANGELOG.md) y [server](../server/CHANGELOG.md).
+Changelogs archivados: [client](archive/client-CHANGELOG.md) y [server](archive/server-CHANGELOG.md).
 
 La futura retirada de legacy eliminará solo sus jobs/configuraciones exclusivos tras el corte,
 preservando la historia; no se ha ejecutado todavía.

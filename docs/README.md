@@ -29,8 +29,8 @@ actualizada no equivale a despliegue completado.
 
 Entradas por aplicación: [web](../web/README.md), [client legacy](../client/README.md) y
 [server legacy](../server/README.md).
-Se conservan los [changelog del cliente](../client/CHANGELOG.md) y
-[del servidor](../server/CHANGELOG.md), sin reescribir releases.
+Se conservan los [changelog del cliente](archive/client-CHANGELOG.md) y
+[del servidor](archive/server-CHANGELOG.md), sin reescribir releases.
 
 ## Cómo mantener esta documentación
 
