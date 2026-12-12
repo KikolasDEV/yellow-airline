@@ -109,6 +109,14 @@ El contenido previsto para `LIMPIEZA-README.md` se integra en
 
 ## Cómo ampliar o comprobar la historia
 
+### Limpieza del 12 diciembre
+
+Se publicaron cinco commits de consolidación hasta `273271f`, con CI y Release Please verdes.
+Se archivaron los changelogs sin cambios (`010dce9`), se retiraron las aplicaciones y automatismos
+legacy (`a55d2f5`) y se añadió vigilancia de health (`9ca74de`). Los despliegues Git legacy quedaron
+desconectados, sin borrar recursos. Un backup portable actual de la base definitiva se restauró
+completo antes de entregar el borrado manual de Railway al usuario.
+
 ### Corte del 9–10 diciembre (sin nuevo commit/push)
 
 Con aprobación expresa se respaldó y restauró el origen real de Railway, se conciliaron sus

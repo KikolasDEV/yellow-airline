@@ -1,5 +1,15 @@
 # Testing
 
+## Validación de limpieza (2026-12-12)
+
+Solo existe la aplicación `web/`. Lint/build, 21 unitarios, 32 integración PostgreSQL y 9 E2E,
+auditoría runtime sin avisos tras retirar las carpetas legacy. La integración usa un cluster
+nuevo en loopback:55443 y base `_test`; el temporal anterior tenía un archivo faltante,
+no era un defecto de aplicación ni una incidencia de producción.
+CI remota del primer push: `48433430142`, success; resultados del segundo push en estado actual.
+Backup portable definitivo restaurado: todas las tablas/secuencias y sus huellas coinciden.
+La sección legacy inferior conserva comandos/resultados HISTÓRICOS: sus directorios ya no existen.
+
 Actualización documental **2026-12-03**, código base `d306b12`.
 Estos comandos son procedimientos; no se han vuelto a ejecutar suites en esta tarea documental.
 Node.js 22. Ejecutar comandos dentro de cada aplicación; no existe runner raíz.

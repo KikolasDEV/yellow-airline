@@ -1,7 +1,7 @@
 # Documentación de Yellow Airline
 
-Actualización documental: **2026-12-03**. La aplicación está en transición; documentación
-actualizada no equivale a despliegue completado.
+Actualización: **2026-12-12**. Aplicación unificada publicada, código legacy retirado.
+La documentación histórica está identificada; no confundir sus snapshots con el estado actual.
 
 ## Lectura para retomar el trabajo
 
@@ -24,11 +24,11 @@ actualizada no equivale a despliegue completado.
 | [Migración a Vercel](migration-to-vercel.md) | Runbook técnico: preparación, datos, cambio y recuperación |
 | [Staging](vercel-staging-web.md) | Configuración de pruebas y recursos identificados |
 | [Checklist de staging](vercel-staging-checklist.md) | Evidencias completadas y verificaciones pendientes |
-| [Despliegue legacy](deploy-guide.md) | Referencia histórica de React/Vercel y Express/Railway |
+| [Despliegue legacy](archive/deploy-guide-legacy.md) | Referencia histórica, no receta para reconstruir servicios |
 | [Próximos pasos](../proximos-pasos.md) | Orden de ejecución futuro, riesgos y retirada legacy |
 
-Entradas por aplicación: [web](../web/README.md), [client legacy](../client/README.md) y
-[server legacy](../server/README.md).
+Aplicación vigente: [web](../web/README.md). Código legacy retirado; referencia en
+[archivo histórico](archive/README.md) y en el snapshot Git `273271f`.
 Se conservan los [changelog del cliente](archive/client-CHANGELOG.md) y
 [del servidor](archive/server-CHANGELOG.md), sin reescribir releases.
 

@@ -1,14 +1,14 @@
 # Versionado, CI y releases
 
-Inspección documental del **2026-12-03**, base `d306b12`.
+Actualización de la limpieza del **2026-12-12**.
 
 ## Versiones declaradas
 
 | Aplicación | package.json | Manifest Release Please |
 | --- | --- | --- |
 | web | 0.1.0 | `.release-please-manifest-web.json` |
-| client legacy | 1.4.1 | `.release-please-manifest-client.json` |
-| server legacy | 1.3.0 | `.release-please-manifest-server.json` |
+| client legacy (retirado) | 1.4.1 histórico | Manifiesto eliminado; changelog archivado |
+| server legacy (retirado) | 1.3.0 histórico | Manifiesto eliminado; changelog archivado |
 
 No usar el tag de versión más alta como sustituto del estado de `package.json`.
 Los tags `client-1.5.0` y `client-1.6.0` permanecen, aunque sus cambios se revirtieron.
@@ -19,17 +19,19 @@ un deployment verificado. Las versiones de dependencias y aplicación son concep
 
 ## Automatización existente
 
-- [CI](../.github/workflows/ci.yml): `pull_request` y `push` contra `main`. Jobs `web`, `client`,
-  `server`; Node 22, instalaciones con lockfile y comprobaciones por aplicación.
+- [CI](../.github/workflows/ci.yml): `pull_request` y `push` contra `main`. Solo job `web`;
+  Node 22, instalación con lockfile, integración PostgreSQL, build, E2E y auditoría runtime.
 - [Release Please](../.github/workflows/release-please.yml): push a `main` y
-  `workflow_dispatch`, con jobs por componente.
+  `workflow_dispatch`, solo para el componente `web`.
+- [Production Health](../.github/workflows/production-health.yml): comprobación pública diaria
+  y manual; los fallos quedan en Actions, con avisos según las preferencias de notificación.
 - [Workflows](../.github/workflows/): también contienen revisión de seguridad.
   No confundirla con la ejecución completa de CI.
-- Configuraciones `release-please-web-config.json`, `release-please-client-config.json` y
-  `release-please-server-config.json`, junto a sus manifests.
+- Configuración `release-please-web-config.json` y `.release-please-manifest-web.json`;
+  configuraciones y manifests client/server retirados.
 
 La continuación técnica local del 2026-12-03 añadió CI en push y STRIPE_MODE=test al job web.
-El YAML se comprobó localmente; no se ha hecho push ni verificado una ejecución remota.
+El primer push hasta `273271f` pasó CI y Release Please remotos; evidencia en estado actual.
 Un push también puede disparar releases y despliegues del proveedor.
 
 ## Flujo recomendado
@@ -60,10 +62,9 @@ excepción documentada y coherente con lockfile/manifests.
 
 ## Notas asistidas e historia
 
-Los jobs legacy pueden generar notas en castellano con Gemini si existe `GEMINI_API_KEY`.
-No es necesario exponer ni crear ese secreto para documentar o ejecutar localmente la app.
+Los jobs legacy de notas con Gemini se retiraron. No crear ni reutilizar GEMINI_API_KEY para
+la aplicación unificada. Los secretos del repositorio se revisan aparte sin mostrar valores.
 Ver [historial](historial-proyecto.md) para las iteraciones y reversiones.
 Changelogs archivados: [client](archive/client-CHANGELOG.md) y [server](archive/server-CHANGELOG.md).
 
-La futura retirada de legacy eliminará solo sus jobs/configuraciones exclusivos tras el corte,
-preservando la historia; no se ha ejecutado todavía.
+La limpieza eliminó solo aplicaciones y automatismos exclusivos, preservando historia y tags.

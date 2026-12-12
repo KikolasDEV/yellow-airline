@@ -1,11 +1,11 @@
 # Despliegue legacy — referencia histórica
 
 > Esta página describe el sistema **legacy**. Para el nuevo despliegue y el cambio productivo,
-> seguir [migration-to-vercel.md](migration-to-vercel.md).
+> seguir [migration-to-vercel.md](../migration-to-vercel.md).
 
 Contextualizada el **2026-12-03**. No se han consultado los proveedores para esta actualización.
 No es una recomendación de crear/republicar el sistema antiguo. Su retirada y la conservación
-de datos se planifican en [proximos-pasos.md](../proximos-pasos.md).
+de datos se planifican en [proximos-pasos.md](../../proximos-pasos.md).
 
 ## Resumen
 

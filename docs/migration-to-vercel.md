@@ -1,5 +1,13 @@
 # Traslado seguro a Vercel
 
+> **Después de la limpieza del 2026-12-12:** el corte ya terminó; client/server solo existen
+> en Git (`273271f`) y la guía legacy está archivada. No ejecutar recetas de migración desde
+> cero sobre la base definitiva. CI/releases actuales son solo web.
+> Existe un backup portable actual restaurado, independiente del perfil Windows; para PostgreSQL
+> estándar excluye únicamente la extensión de infraestructura `prisma_postgres`. Conserva
+> todos los datos, tablas, constraints, migraciones y secuencias de la aplicación.
+> El usuario retirará Railway manualmente según los IDs de `proximos-pasos.md`, no el agente.
+
 Actualización técnica local **2026-12-03**, HEAD base `d306b12`, cambios locales sin commit.
 Este runbook describe procedimientos; **no es evidencia de ejecución**.
 La separación Stripe y sexta migración se aplicaron al destino definitivo autorizado durante

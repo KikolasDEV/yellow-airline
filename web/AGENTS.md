@@ -36,8 +36,10 @@ The sixth additive migration was applied to the approved definitive DB, not stag
 NULL-mode orders preserve the old production=live/other=test contract and original metadata.
 Never reclassify them as test or configure live keys for the public demo.
 
-Local resumption and the exact remote cutover targets were authorized. No commit/push was made.
-Production deployment is from the local working tree. Do not lose or overwrite these changes.
+The exact cutover targets and subsequent cleanup/commits/pushes were authorized.
+The first consolidation push through 273271f passed remote CI. Legacy code and exclusive
+automation are now removed; preserve archived changelogs, Git history and all web migrations.
+Do not delete Railway: the user owns that final manual step. Recheck current deployment/CI evidence.
 Confirm exact remote targets before provider changes. Do not assume ignored local configuration exists elsewhere
 or local JWT/cron secrets equal remote secrets.
 

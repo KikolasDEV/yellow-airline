@@ -1,95 +1,44 @@
 # AGENTS.md
 
-## Start here — documentation handoff (2026-12-03)
+## Read first
 
-Authorization update 2026-12-10: user now approves organized commits and two pushes to main:
-first consolidate the completed cutover, then remove legacy application code and its exclusive
-automation after validation. Preserve history/tags/changelogs, all web migrations and private
-configuration. Do not delete the Railway project; the user will do that after the final handoff.
-Downloading the new acceptance purchase is confirmed; manual historical-account login is not.
+Read `AGENTS.md` -> `README.md` -> `docs/estado-actual.md` -> `proximos-pasos.md`.
+`docs/README.md` indexes documentation; `docs/historial-proyecto.md` preserves history.
+Use `docs/migration-to-vercel.md` for operations/recovery. Do not create a separate cleanup plan.
 
-Latest authorized cutover (2026-12-09/10): user confirmed the legacy database relationship/test
-Stripe and approved a single cutover, encrypted backup, definitive Prisma DB `yellow-airline-demo`
-and production deployment, with no paid plans, push or resource deletion. Real encrypted backup
-was restored/verified; legacy writes/webhook are paused. Definitive DB `store_CQBi8NLCIipo70am`,
-Free/Paris, has preserved history and six applied migrations. New URL now has a READY deployment
-and health 200; real sandbox checkout, webhook/replay/expiry 200, cancel/double click and PDF passed.
-Authenticated reconciliation passed; no active holds/REVIEW remain. Historical hashes still match.
-Manual historical login, scheduled cron observation, alerts and portable backup retention remain.
-Eight future demo flights were separately
-approved and added without changing history. Read docs/estado-actual.md's newest block FIRST
-after the standard handoff sequence; old "not deployed/no backup" entries are historical.
+## Current architecture and authorization (2026-12-12)
 
-Read in order: `AGENTS.md` -> `README.md` -> `docs/estado-actual.md` -> `proximos-pasos.md`.
-`docs/README.md` indexes the documentation; `docs/historial-proyecto.md` explains the Git history.
-Use `proximos-pasos.md` for priorities and future cleanup; `docs/migration-to-vercel.md` is the
-technical operations runbook. Do not create a separate `LIMPIEZA-README.md`.
-
-Historical handoff baseline: `d306b12`; local technical continuation is recorded below.
-Recheck Git and provider state before continuing; never discard local changes.
-The user authorized technical resumption on 2026-12-03. Local P1/P2 changes are now implemented
-but uncommitted; preserve all pre-existing documentation edits. Push is now explicitly authorized
-for consolidation and cleanup as recorded above; never force-push or discard remote work.
-Confirm specific remote targets before migrations, restore, seeding or provider changes.
-
-Approved target: project `yellow-airline-next`, URL `https://yellow-airline-next.vercel.app/`,
-portfolio demo with Stripe sandbox and preserved historical data. Local code now supports
-`STRIPE_MODE=test` alongside `APP_ENV=production`; configuration requires an explicit mode.
-The sixth additive migration was applied to the definitive DB during the approved cutover.
-Never add live keys to deploy this demo. Existing NULL-mode production orders remain historically live.
-
-Last recorded remote checks (2026-12-02, not repeated for this documentation update):
-- Prisma Postgres `yellow-airline-staging`, Paris: five migrations applied with approval;
-  zero users/flights/bookings. This is not the definitive database or a backup of legacy data.
-- New Vercel project prepared, root `web`, Node 22; no Production deployment in the last query,
-  `/api/health` returned 404. No complete sandbox checkout verified on the new URL.
-- Real legacy data has not been backed up/imported; no legacy infrastructure has been retired.
-
-Technical continuation 2026-12-03: read-only Vercel CLI checks confirmed the approved project,
-root web, Next.js, Node 22, Git main and no deployments. Production variable names/types/scopes
-were inventoried without values; STRIPE_MODE is absent. Railway/Stripe CLI authentication was
-completed by the user. Legacy API and Postgres 18 services are Online; the user must still confirm
-their DATABASE_URL relationship privately. The new sandbox webhook is enabled/test with expected
-events, not delivery-tested. Prisma staging is Available/Free. No backup or definitive DB exists.
-
-Local ignored configuration may be absent from another clone. Do not read/print `.env` values.
-Local JWT/cron secrets were generated independently; do not assume parity with Vercel.
-See docs/estado-actual.md for fresh local tests and dated public HTTP checks; authenticated provider
-state is still pending. CI quality now declares PR and push triggers for `main`, not yet run remotely.
-A push can still
-trigger releases/provider deployments, so do not push incidentally.
-
-## Architecture and migration status
-
-This repository contains **three independent TypeScript applications**, not a root npm workspace:
-- `web/`: Next.js App Router, the unified Vercel deployment target.
-- `client/`: legacy React/Vite frontend; keep available until production cutover is verified.
-- `server/`: legacy Express API; Railway must not be removed before data/payment reconciliation.
-
-The current hosting configuration must be verified in the provider dashboards. A successful local
-build does not prove that production has migrated. The authoritative manual runbook is
-`docs/migration-to-vercel.md`.
-
-Read `web/AGENTS.md` and the installed Next.js documentation before changing Next.js APIs.
-Do not spawn agents unless explicitly authorized by the user or other applicable instructions.
+- Only `web/` is an application: Next.js App Router, UI and API on Vercel. No root npm workspace.
+- Final project: `yellow-airline-next`, URL `https://yellow-airline-next.vercel.app/`, root `web`,
+  Node 22. Definitive Prisma Postgres: `yellow-airline-demo`, Free/Paris,
+  resource `store_CQBi8NLCIipo70am`. Staging is separate and has no historical data.
+- The public portfolio demo MUST use `APP_ENV=production` + `STRIPE_MODE=test`, never live charges.
+- The approved cutover preserved historical data and applied six migrations. Real sandbox
+  checkout/webhook/replay/cancel/PDF and reconciliation passed; see dated evidence.
+- The user authorized organized commits/pushes and removal of `client/`, `server/` and exclusive
+  automation. Changelogs are in `docs/archive/`; full old source is recoverable at `273271f`.
+- Railway API writers/webhook are paused; the old Stripe endpoint is disabled with no open
+  sessions. Legacy Git deploy sources are disconnected.
+  Do not delete the Railway project: the user will do that after the final handoff.
+- User confirmed downloading the new acceptance purchase, NOT a historical-account login.
+- Preserve unfamiliar work and recheck Git/provider state. Never force-push or discard changes.
+  A push can trigger CI, releases and Vercel deployments; only push when authorized.
+- No subagents unless the user or applicable instructions explicitly authorize them.
 
 ## Commands
 
-Use Node.js 22 and npm separately inside each application. Each directory has its own lockfile.
-The checked-in `.npmrc` files use `legacy-peer-deps=true` for reproducible installs; npm 11's peer
-resolver failed on this dependency tree. Do not remove this setting without regenerating and
-verifying the lockfiles with `npm ci`. No global npm upgrade is necessary.
+Use Node.js 22 and npm inside `web/`. Keep its lockfile and `legacy-peer-deps=true` in `.npmrc`.
+Do not blindly upgrade npm, Prisma or apply unsafe dependency overrides.
 
-### web/
 ```text
 npm ci
 npm run dev
 npm run lint
 npm run build
-npm run start
 npm run test:unit
 npm run test:integration
 npm run test:e2e
+npm audit --omit=dev
 npm run check:env
 npm run check:staging-env
 npm run db:generate
@@ -98,76 +47,52 @@ npm run db:verify
 npm run payments:reconcile
 ```
 
-Integration tests require an explicit `TEST_DATABASE_URL` to a loopback PostgreSQL database whose
-name ends in `_test`. They never infer the target from `DATABASE_URL`. They create and remove only
-their own fixtures. See `docs/testing.md`.
-E2E tests start a production Next.js server on port 3100 after a build. They mock API responses;
-they are not evidence of a real Stripe settlement.
+Integration requires explicit `TEST_DATABASE_URL` on loopback with a database ending `_test`;
+never infer it from DATABASE_URL. Only suite fixtures are removed. E2E starts a production
+server on 3100 with synthetic resources; mocks are not evidence of Stripe delivery.
+Read `web/AGENTS.md` and installed Next.js docs before changing Next.js APIs.
 
-### client/
-`npm run dev`, `npm run lint`, `npm run build`, `npm run test:unit`, `npm run test:e2e`.
+## Safety and operations
 
-### server/
-`npm run dev`, `npm run lint`, `npm run build`, `npm run test:unit`.
-`server/dist/` contains tracked generated artifacts. For a review-only build use
-`npm run build -- --outDir <dedicated-temporary-directory>` rather than accidentally changing
-tracked output. Production still runs a fresh build through its deployment commands.
-
-There ARE working Vitest and Playwright tests. Earlier instructions claiming otherwise were stale.
-Single tests can be selected with `npm run test:unit -- <file>` or
-`npm run test:e2e -- <file>` inside the appropriate app. Web integration tests use their separate config.
-
-## Non-negotiable safety rules
-
-- Never read, print, commit or hardcode real secrets or `.env` contents.
-- Never run remote migrations, seed, restore, reset or provider changes without explicit target approval.
-- `web/` owns new migrations. Preserve historical migrations and their checksums.
-- New schema changes must remain additive while legacy rollback is required.
-- Do not run migrations or seeds in Vercel install/build hooks.
-- `db:migrate:deploy` requires `MIGRATION_APPROVED=true`. Production also requires
-  `MIGRATION_BACKUP_CONFIRMED=true`; these are acknowledgements, not proof a backup exists.
-- Demo seeds are non-destructive and blocked unless explicitly enabled in a non-production environment.
-- Staging and Preview must never use production data, credentials or Stripe resources.
-- `APP_ENV` identifies the business environment, independently of Vercel's Production/Preview scope.
-- Preserve strict mode/environment validation. STRIPE_MODE is required; new orders persist their
-  mode and metadata. NULL-mode orders use the old contract (production=live, others=test), never
-  today's mode. Do not backfill them blindly. The final demo must never charge live.
-- `APP_URL` is a trusted canonical origin. Never construct payment redirects from arbitrary Host headers.
-- Enable `WRITES_ENABLED`, `PAYMENTS_ENABLED`, `SETTLEMENTS_ENABLED` deliberately.
-  Purchase maintenance should normally leave settlements enabled. A final database snapshot requires
-  all writers, including webhooks and reconciliation jobs, to be paused.
-- Do not allow legacy and Next.js checkout creation simultaneously against the production database.
-- Legacy webhook must ignore tagged Next.js events. Next.js ignores untagged legacy events.
-  All legacy checkouts must be drained and reconciled before the production cutover.
-- Rollback must preserve post-cutover purchases. A previous deployment does not restore a database,
-  environment variables, webhook routing or provider settings.
+- Never read/print `.env` contents, private keys or real secret values; never commit them.
+  Private legacy files were moved outside the repo without opening them. Do not discard them.
+- Do not assume local ignored config exists in another clone or that local secrets equal Vercel.
+- Never migrate, restore, seed, reset or change providers without approval of exact targets.
+- Preserve all six applied migration files/checksums. New migrations live in `web/` and remain
+  additive while historical compatibility is needed. No migrations or seeds in build hooks.
+- `db:migrate:deploy` requires MIGRATION_APPROVED=true; production also requires
+  MIGRATION_BACKUP_CONFIRMED=true. These flags are acknowledgements, not backup evidence.
+- Restore only onto an approved EMPTY private database. Never restore an old snapshot over
+  the definitive database, which already contains post-cutover purchases.
+- Demo seeds are non-production only and explicitly gated. Future flights need an approved
+  additive administrative operation; do not rewrite historical flight dates.
+- Preview/staging must never receive definitive data or credentials. APP_ENV is independent
+  of Vercel Production/Preview scope. APP_URL is the canonical trusted origin, never an arbitrary Host.
+- Enable WRITES_ENABLED, PAYMENTS_ENABLED and SETTLEMENTS_ENABLED deliberately.
+  Normal maintenance keeps settlements active; a final snapshot pauses ALL writers.
+- Backup/recovery material stays outside Git. Portable encrypted backups have a separate key;
+  preserve both independently of this Windows profile and copy them to approved secure storage.
+- Do not delete shared projects, accounts, databases or integrations. Keep the unrelated
+  Railway project `gymflow` and all definitive Vercel/Prisma/Stripe resources untouched.
 
 ## Booking invariants
 
-- All capacity and seat mutations in Next.js acquire a PostgreSQL row lock on the Flight.
-- Checkout orders persist immutable prices (integer cents), party counts, seats and environment.
-- Stripe creation uses the order ID as its idempotency key.
-- Never release capacity using a local timestamp alone. Require confirmed Stripe expiration.
-- Unknown sessions and inconsistent paid orders fail closed and require operator reconciliation.
-- Paid session amount, currency, mode, environment and identity must match the stored order.
-- `Booking.finalPrice` is the historical **unit** price. `totalAmount` is the new total in cents;
-  legacy totals are derived from unit price times adults + children.
-- Infants have no seat; require an adult; at most nine travellers per purchase.
-- Only the authenticated owner can inspect a purchase. A success URL is not proof of payment.
+- All capacity/seat mutations lock the PostgreSQL Flight row.
+- Orders persist immutable integer-cent prices, party, seats, environment and Stripe mode.
+  Stripe creation uses `checkout:<orderId>` idempotency.
+- STRIPE_MODE is explicit. Keys, livemode, metadata and persisted order mode must match.
+  NULL-mode pre-migration orders preserve production=live/other=test; never backfill blindly.
+- Never release seats on a local timestamp alone: require confirmed Stripe expiration.
+  Unknown/inconsistent paid sessions fail closed and need reconciliation.
+- Only the authenticated owner can inspect a purchase. Success URLs are not proof of payment.
+- Booking.finalPrice remains the historical UNIT price; totalAmount is the new total in cents.
+  Infants have no seat, require an adult; maximum nine travellers.
 
-## Code conventions
+## Code and validation
 
-Preserve local TypeScript style, explicit types, ESM, and readable code. Avoid new `any`.
-Backend imports use `.js`; Next.js uses its existing `@/` alias. Keep server-only modules out of client
-components. Use validated runtime inputs, bounded bodies, JSON errors and meaningful status codes.
-Never silently swallow unexpected database/payment failures; log identifiers, not personal information.
-Maintain Spanish and English product copy, keyboard accessibility, and reduced-motion support.
-
-## Validation
-
-- Web changes: lint, build, unit tests; integration tests for database/payment changes.
-- Frontend flows: Playwright after build; real Stripe sandbox validation is additionally manual.
-- Legacy changes: lint/build/unit tests in the affected app, plus legacy E2E where applicable.
-- Run `npm audit --omit=dev` for runtime dependencies. There is a documented build-time Prisma 6
-  advisory in `docs/migration-to-vercel.md`; do not apply a blind major upgrade or unsafe override.
-- Do not claim remote deployment, webhook delivery, backups or migration success without evidence.
+Preserve TypeScript/ESM style and the `@/` alias; avoid new `any`. Keep server-only modules out
+of client components. Validate/bound requests, return JSON errors/statuses, log identifiers
+without personal information. Preserve ES/EN, keyboard accessibility and reduced motion.
+Run lint/build/unit/E2E and runtime audit for web changes; integration for database/payments.
+Distinguish local tests, CI, real sandbox delivery and provider observations. Never claim
+deployment, backups, scheduled cron or cleanup success without evidence.

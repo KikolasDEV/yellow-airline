@@ -1,6 +1,53 @@
 # Estado actual y relevo
 
-**Fecha del snapshot: 2026-12-03. Base de código: `d306b12`.**
+**Actualizado: 2026-12-12. Snapshot histórico inicial: `d306b12`.**
+
+## Limpieza del 2026-12-12 — estado más reciente
+
+- Primer push realizado en cinco commits: `c012795`, `eaf6c67`, `8fc57ae`, `baf74e0`,
+  `273271f`. CI remota **success**, run `48433430142`; Release Please **success**,
+  run `48433429889`. Las ejecuciones de PRs de release bot que piden aprobación no son fallos
+  de ese push y no se autorizaron/mezclaron automáticamente.
+- Historial legacy conservado en Git hasta `273271f`. Changelogs movidos sin cambios de contenido
+  a `docs/archive/` en `010dce9`. `a55d2f5` retira client/server (incluido dist generado), jobs y
+  configs/manifests exclusivos. Todas las migraciones web se conservan sin cambios.
+- Archivos locales ignorados legacy trasladados, sin abrirlos ni imprimirlos, a
+  `C:\Users\User\.opencode\backups\yellow-airline\legacy-local-files-20261212`.
+  No se eliminaron ni subieron secretos, backups o claves.
+- API Railway desconectada de su fuente Git y Vercel legacy `yellow-airline`
+  (`prj_JG1161rnSa5Z6KNSFt3S16ajZoZ3`) desconectado de Git. Los servicios no se eliminaron.
+  Nuevo proyecto Vercel y proyecto Railway ajeno `gymflow` no se tocaron en esta retirada.
+- Webhook Stripe legacy `we_1THwCJ61UZEnQ9hI4jmVqkU4` deshabilitado, no eliminado,
+  solo tras comprobar la cuenta test antigua, URL exacta, escritores pausados y cero sesiones
+  abiertas. El webhook sandbox nuevo sigue independiente. No se revocaron claves compartidas.
+- PRs de release legacy #43/client y #44/server cerradas sin borrar sus ramas; #45/web se conserva.
+  Se eliminó únicamente GEMINI_API_KEY del repositorio GitHub tras comprobar que no quedan
+  consumidores en workflows. No se leyó su valor ni se revocó una clave global del proveedor.
+- Backup **actual** de `yellow-airline-demo`, incluidas compras posteriores al corte:
+  `C:\Users\User\.opencode\backups\yellow-airline\definitive-2026-12-12T10-44-27-516Z.aesgcm`.
+  AES-256-GCM, clave separada en `.opencode\recovery-keys\yellow-airline` con el mismo prefijo
+  y extensión `.key`. No depende de DPAPI/perfil Windows; recuperador privado junto al backup.
+- Restauración portable en PostgreSQL local vacío verificada: todas las tablas y secuencias,
+  2 usuarios, 16 vuelos, 2 reservas, 2 pedidos, 1 asiento persistido y 6 migraciones; fingerprints
+  coincidentes. Se excluyó únicamente la extensión de infraestructura `prisma_postgres`,
+  no disponible en PostgreSQL estándar; no se excluyeron tablas ni datos de aplicación.
+  El primer dump que incluía esa extensión no pasó recuperación local y no es el recomendado.
+  La instancia privada de recuperación quedó detenida.
+- El backup y la clave deben copiarse a almacenamiento seguro externo antes de desechar
+  copias antiguas o el equipo. No se afirma que esa copia externa ya exista.
+- Cron remoto observado el `2026-12-12T04:54:32.111Z`: GET `/api/cron/reconcile` HTTP 200,
+  request `hl5kw-1797051272111-b6194c15dc94`; horario compatible con su programación diaria.
+  Sin contratar Observability Plus: solo se consultó la ventana de logs reciente disponible.
+- `9ca74de` añade monitor diario/manual de health en GitHub Actions y exclusión de claves/backups
+  portables. Los fallos quedan en Actions; entrega de emails depende de preferencias, no verificada.
+- Validación tras retirada: lint/build, 21 unitarios, 9 E2E y auditoría runtime sin avisos.
+  La instancia temporal de integración antigua tenía un archivo de datos faltante (58P01);
+  no se reparó ni se reutilizó. Instancia NUEVA aislada en loopback:55443, base `_test`,
+  seis migraciones y **32 tests de integración superados**, luego detenida. Producción no afectada.
+- El segundo push y su CI/smoke se contrastan con los runs de Actions del HEAD de limpieza,
+  no con ejecuciones antiguas. Los recursos Railway exactos están en `proximos-pasos.md`.
+  Login histórico manual no acreditado:
+  se confirmó la descarga de la compra NUEVA; sus datos anteriores siguen verificados por huellas.
 
 ## Consolidación y limpieza autorizadas el 2026-12-10
 

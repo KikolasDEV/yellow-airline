@@ -6,8 +6,9 @@ No es una aerolínea ni emite billetes reales.
 
 > **Estado al 2026-12-10:** demo publicada en la URL nueva, health 200, datos históricos
 > respaldados/restaurados y compra sandbox real verificada con webhook/reenvío y PDF.
-> Legacy permanece conservado y con escrituras/webhook pausados. Falta aceptación manual
-> del login histórico y observación antes de autorizar su retirada.
+> El código legacy ya está retirado; sus servicios permanecen pausados y desvinculados de Git
+> hasta que el usuario elimine los recursos exactos. Existe un backup portable actual restaurado
+> y verificado, además del respaldo histórico.
 
 ## Destino y transición
 
@@ -17,8 +18,8 @@ No es una aerolínea ni emite billetes reales.
   `STRIPE_MODE=test` está desplegada, con aviso explícito de demo y seis migraciones aplicadas.
 - **Datos antiguos:** 1 usuario, 8 vuelos y 1 reserva pagada conservados, con respaldo cifrado,
   restauración y huellas verificadas. Se añadieron 8 vuelos futuros y fixtures de aceptación.
-- **Legacy:** React/Vite en Vercel y Express/Postgres en Railway se conservan para recuperación;
-  la API antigua no admite nuevas escrituras ni confirmaciones.
+- **Legacy:** `client/` y `server/` se retiraron del repositorio activo; sus changelogs están en
+  `docs/archive/` y el código completo se conserva en Git. Los recursos antiguos no se han borrado.
 
 Referencias legacy, no son la demo actual:
 https://yellow-airline.vercel.app y https://yellow-airline-production.up.railway.app.
@@ -32,7 +33,7 @@ No son el destino final recomendado.
 - Checkout persistido e idempotente, retenciones, bloqueo transaccional y webhook firmado.
 - Estado de compra verificado y reservas propias; PDF con QR.
 - Español/inglés, tema claro/oscuro y UI responsive.
-- Pruebas unitarias, integración PostgreSQL, E2E, CI y releases por componente.
+- Pruebas unitarias, integración PostgreSQL, E2E, CI y releases de la aplicación unificada.
 
 La aceptación remota comprobó registro/login nuevos, compra test de 102,60 €, asiento 3A,
 webhook original/reenvío 200 sin duplicados, cancelación/expiración y PDF con aviso/QR.
@@ -44,12 +45,11 @@ sigue pendiente; no se han usado ni solicitado sus credenciales.
 | Aplicación | Stack principal | Función |
 | --- | --- | --- |
 | [`web/`](web/README.md) | Next.js 16.4.6, React 19.2.4, TypeScript, Tailwind 4, Prisma 6.19.3 | Aplicación unificada y desarrollo principal |
-| [`client/`](client/README.md) | React 19, Vite 8, TypeScript | Frontend legacy, versión 1.4.1 |
-| [`server/`](server/README.md) | Express 5, TypeScript, Prisma 6.19.3 | API legacy, versión 1.3.0 |
 | [`docs/`](docs/README.md) | Documentación funcional, histórica y operativa | Contexto y procedimientos |
+| [`docs/archive/`](docs/archive/README.md) | Changelogs y guía histórica | Referencia legacy, sin código ejecutable |
 
-Las tres aplicaciones son independientes: no hay workspace npm ni instalación raíz.
-`web/` tiene versión **0.1.0**, usa Node **22.x** y no necesita ejecutar `client/` ni `server/`.
+Solo existe la aplicación `web/`: no hay workspace npm ni instalación raíz.
+Tiene versión **0.1.0**, usa Node **22.x** y agrupa frontend y API.
 Stripe, bcrypt/JWT, i18next, jsPDF/QR, Vitest y Playwright completan la solución.
 
 ## Arranque local de la aplicación principal
@@ -100,17 +100,18 @@ Integración: `npm run test:integration`, con `TEST_DATABASE_URL` explícita hac
 loopback y nombre de base terminado en `_test`.
 Ver [testing](docs/testing.md) para instalación del navegador, comandos y límites.
 
-Validación local de `web/` repetida el 2026-12-09/10: **21 unitarios, 32 de integración y 9 E2E**,
-lint/build y auditoría runtime sin vulnerabilidades. No se repitieron las suites legacy.
+Validación local de `web/` repetida tras retirar legacy: **21 unitarios, 32 de integración y 9 E2E**,
+lint/build y auditoría runtime sin vulnerabilidades.
 Los E2E siguen usando mocks; la evidencia remota real está separada en `docs/estado-actual.md`.
-CI declara PR y push a `main`; su ejecución remota sigue sin verificarse.
+CI declara PR y push a `main`. El primer push de consolidación pasó CI remota;
+ver `docs/estado-actual.md` para los resultados del push de limpieza.
 
 ## Evolución y desarrollo asistido
 
 El proyecto empezó en marzo de 2026 con Express/React, añadió PostgreSQL, autenticación,
 reservas, Stripe y despliegue separado en abril, comenzó Next.js también en abril y reforzó
-la migración y seguridad en noviembre. En diciembre se prepararon recursos y migraciones
-de staging, sin completar todavía el cambio.
+la migración y seguridad en noviembre. En diciembre se preparó staging, se completó el corte
+a Next.js y se retiró el código legacy, preservando datos e historia.
 
 Se ha desarrollado con asistencia de IA y revisión humana para implementación, documentación,
 pruebas y automatización. Las decisiones y los resultados deben justificarse con código,
@@ -127,9 +128,9 @@ Para una nueva sesión: **[AGENTS.md](AGENTS.md) → este README →
 - [Runbook de migración, operación y rollback](docs/migration-to-vercel.md)
 - [Staging](docs/vercel-staging-web.md) y [checklist](docs/vercel-staging-checklist.md)
 - [Versiones y releases](docs/versionado.md)
-- [Despliegue legacy: referencia histórica](docs/deploy-guide.md)
+- [Despliegue legacy: referencia histórica](docs/archive/deploy-guide-legacy.md)
 
-El despliegue se hizo desde cambios locales, sin commit ni push. La futura limpieza
-Railway/Vercel legacy está integrada en `proximos-pasos.md`.
-No retirar recursos ni borrar las aplicaciones antiguas antes de conservar los datos,
-conciliar pagos y verificar el corte.
+La consolidación se publicó en cinco commits hasta `273271f`; la retirada está separada en otra
+serie de commits. `proximos-pasos.md` detalla el borrado manual de Railway y la operación posterior.
+Los backups cifrados y las claves de recuperación están fuera de Git; conservarlos antes de
+eliminar cualquier recurso remoto. No restaurar un snapshot viejo sobre compras nuevas.

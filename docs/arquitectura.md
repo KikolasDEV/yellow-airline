@@ -1,18 +1,17 @@
 # Arquitectura
 
-Referencia de código: `d306b12`; actualización documental **2026-12-03**.
+Actualizada tras retirar legacy el **2026-12-12**.
 El estado remoto se describe por separado en [estado actual](estado-actual.md).
 
-## Tres aplicaciones independientes
+## Una aplicación unificada
 
 | Directorio | Responsabilidad | Situación |
 | --- | --- | --- |
 | `web/` | Next.js App Router: UI, Route Handlers, autenticación, dominio y persistencia | Línea principal y destino Vercel |
-| `client/` | SPA React/Vite que consume la API Express | Legacy, conservada para transición |
-| `server/` | API Express, Prisma y webhook antiguo | Legacy, no retirar antes de preservar datos y conciliar pagos |
+| `docs/archive/` | Changelogs y guía histórica | Referencia sin procesos ejecutables |
 
-No hay workspace npm raíz: cada aplicación tiene `package.json`, lockfile e instalación propios.
-`web/` no necesita ejecutar ni importar las aplicaciones legacy.
+No hay workspace npm raíz: instalar y ejecutar solo dentro de `web/`.
+Las aplicaciones legacy se retiraron; sus migraciones compartidas permanecen en `web/`.
 
 ```text
 Publicado en el corte autorizado del 2026-12-09/10:
@@ -31,7 +30,8 @@ Stripe webhook ---------------------------------> Express
 «Solo Vercel» significa un único despliegue de aplicación sin backend Railway: PostgreSQL
 sigue siendo un servicio gestionado mediante integración y Stripe un proveedor externo.
 La base definitiva es **yellow-airline-demo**; **yellow-airline-staging** sigue separada,
-sin datos históricos. Las aplicaciones legacy permanecen conservadas y pausadas.
+sin datos históricos. Los servicios legacy permanecen pausados y sin Git; su código está en la
+historia del repositorio, no en el árbol activo.
 
 ## Organización de web/
 

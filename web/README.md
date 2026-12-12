@@ -4,7 +4,7 @@ Aplicación unificada para Vercel: interfaz, autenticación con cookie HttpOnly,
 asientos persistidos, Stripe Checkout/webhook, estados de compra verificados y PDF con QR.
 
 Versión **0.1.0**; Next.js **16.4.6**, React **19.2.4**, Prisma **6.19.3**, Node **22.x**.
-Actualización **2026-12-10**, HEAD base `d306b12` y cambios locales desplegados sin commit/push.
+Actualización **2026-12-12**: corte consolidado en Git, código legacy retirado y pipelines solo web.
 No depende de ejecutar `client/` ni `server/`.
 
 ## Estado y destino
@@ -74,6 +74,7 @@ Root `web`, Next.js, Node 22, install `npm ci`, build `npm run build`, sin outpu
 Prisma Postgres mediante integración Vercel. Cron diario de conciliación protegido por CRON_SECRET,
 verificado mediante invocación remota autenticada, sin pendientes. Su ejecución programada
 y alertas quedan para observación. Staging y producción están separados.
-Railway está pausado, no retirado; requiere aceptación y autorización de limpieza.
+Railway está pausado y sin fuente Git, no eliminado. El usuario hará su retirada manual;
+el backup portable actual ya pasó restauración de todas las tablas y secuencias.
 El runbook se consulta antes de modificar proveedores. La futura limpieza se integra en
 `proximos-pasos.md`; no se ha ejecutado.
