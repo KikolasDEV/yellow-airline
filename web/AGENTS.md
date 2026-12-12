@@ -1,52 +1,64 @@
-<!-- BEGIN:nextjs-agent-rules -->
-# This is NOT the Next.js you know
+# Application instructions
 
-This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` before writing any code. Heed deprecation notices.
-<!-- END:nextjs-agent-rules -->
+Read `../AGENTS.md` and the technical documentation linked there.
+This directory is the only application; all npm commands run here.
 
-## Application-specific rules
+## Framework documentation
 
-Read the root `AGENTS.md`, `README.md`, `docs/estado-actual.md`, and `proximos-pasos.md`
-(paths relative to the repository root), then `docs/migration-to-vercel.md` for operations.
-This app is the Vercel target; it does not proxy requests to Railway.
-Use Node.js runtime for Prisma, bcrypt, JWT and Stripe. `src/middleware/auth.ts` is an ordinary
-helper, not a Next.js request interception file; authorization happens in each handler.
+Before changing Next.js APIs or conventions, read the relevant installed documentation
+in `node_modules/next/dist/docs/`. Do not assume APIs from another version.
+The package manifest and lockfile determine the actual installed versions.
 
-The original four migrations are shared with the legacy backend. New migrations live only here.
-Never change already applied migration files. `CheckoutOrder`, `FlightSeat`, and `RateLimitBucket`
-are additive. Do not remove old Booking fields while rollback remains necessary.
+## Structure and conventions
 
-`APP_ENV` must be explicit. Preview deployments are not automatically staging and a staging project's
-primary deployment uses Vercel's Production variable scope. Mutation origin checking intentionally
-rejects noncanonical Preview hosts unless APP_URL is configured for that isolated deployment.
+- `src/app/`: pages, layout and same-origin Route Handlers.
+- `src/components/`: presentation, account/booking screens and providers.
+- `src/modules/`: auth, flights, bookings and payments services/validation.
+- `src/lib/`: configuration, persistence, pricing, seat and request-security helpers.
+- `src/middleware/auth.ts` is an ordinary helper, not a Next.js interception file.
+  Authorization belongs in the relevant handlers.
+- Use Node.js runtime for Prisma, bcrypt, JWT and Stripe.
+  Never import server-only helpers into client components.
+- Keep the `@/` alias, explicit types and the surrounding TypeScript/ESM style.
 
-Handoff 2026-12-03: code baseline `d306b12`; app version 0.1.0, Next.js 16.4.6,
-Prisma 6.19.3, Node 22. Last remote evidence (2026-12-02): staging initialized with five
-migrations and no users/flights/bookings; no Production deployment on the new project.
-Do not treat this as a fresh provider check or repeat initialization blindly.
-This is historical. The approved 2026-12-09/10 cutover restored/verified the encrypted real backup
-to definitive `yellow-airline-demo`, applied six migrations and published the new URL.
-Sandbox checkout/webhook/replay/cancel/PDF and authenticated reconciliation were verified.
-Legacy writers/webhook are paused, resources retained. See the latest state block before operating.
+## Interface
 
-Approved final project/URL: `yellow-airline-next` / `https://yellow-airline-next.vercel.app/`.
-Stripe must remain sandbox. Local code now requires explicit `STRIPE_MODE`, validates keys and
-livemode independently of APP_ENV, and persists the mode/metadata for new orders.
-The sixth additive migration was applied to the approved definitive DB, not staging.
-NULL-mode orders preserve the old production=live/other=test contract and original metadata.
-Never reclassify them as test or configure live keys for the public demo.
+Preserve the implemented travel-first design and shared CSS tokens.
+The home page uses instant origin/destination/date filters, inventory-derived offers and
+one-way flight selection. The booking dialog owns passenger and seat selection.
+Keep account, payment-status and reservation screens visually consistent.
 
-The exact cutover targets and subsequent cleanup/commits/pushes were authorized.
-The first consolidation push through 273271f passed remote CI. Legacy code and exclusive
-automation are now removed; preserve archived changelogs, Git history and all web migrations.
-Do not delete Railway: the user owns that final manual step. Recheck current deployment/CI evidence.
-Confirm exact remote targets before provider changes. Do not assume ignored local configuration exists elsewhere
-or local JWT/cron secrets equal remote secrets.
+Spanish/English, light/dark preferences, keyboard access, reduced motion and mobile layouts
+are part of the existing scope. Preserve contextual payment/PDF clarification without
+reintroducing global test/portfolio labels or suggesting real ticket issuance.
 
-Tests:
-- `npm run test:unit`: pure logic/security checks.
-- `TEST_DATABASE_URL=... npm run test:integration`: real local PostgreSQL, Stripe SDK mocked.
-- `npm run build`, then `npm run test:e2e`: production server, API responses mocked.
+## Persistence and payments
 
-The daily protected reconciliation cron is a safety net, not a replacement for webhook delivery or
-operator alerts. Unknown Stripe sessions must not free seats automatically.
+- Preserve all six migration files and historical Booking semantics.
+- `CheckoutOrder` owns the immutable price/passenger/seat snapshot before Stripe is called.
+- Lock the Flight row for capacity mutations and maintain seat uniqueness per flight.
+- Signed webhook, state inspection and reconciliation must use the same validated lifecycle.
+- Never confirm payment from a redirect or release seats without verified Stripe expiration.
+- Require authenticated ownership for order/reservation access.
+- Keep `STRIPE_MODE` explicit and sandbox enabled for the public application.
+- Existing NULL-mode orders preserve their original environment/mode and metadata contract.
+- `APP_ENV` is independent of the Vercel Production/Preview scope.
+  `APP_URL` must match the configured trusted browser origin for mutations.
+- Do not run migrations/seeds during build or use production resources for tests.
+
+## Verification
+
+```text
+npm run lint
+npm run test:unit
+npm run build
+npm run test:e2e
+npm audit --omit=dev
+```
+
+For database/payment changes, also run `npm run test:integration` against explicit
+loopback `TEST_DATABASE_URL` ending `_test`. E2E uses synthetic resources on port 3100;
+its API mocks do not establish external provider delivery.
+
+No provider, database or payment-mode changes are implied by a request to change the UI.
+Follow the authorization and recovery safeguards in the root instructions.
