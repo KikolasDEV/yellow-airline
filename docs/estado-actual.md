@@ -2,6 +2,54 @@
 
 **Actualizado: 2026-12-12. Snapshot histórico inicial: `d306b12`.**
 
+## Rediseño visual del 2026-12-12 — publicado y verificado
+
+- Publicación autorizada por el usuario: `c963688` (interfaz y recursos) y `9b3fecf`
+  (pruebas), subidos a `main`. No se incluyeron cambios de servicios, migraciones,
+  dependencias o configuración de pagos/proveedores.
+- CI remota **success**, run `48971875382`, SHA completo
+  `9b3fecfddabd68fcdf98e8f0075e7dcffaabb547`: lint/build, **21 unitarios, 32 de integración
+  y 16 E2E**, auditoría runtime sin vulnerabilidades. Release Please **success**,
+  run `48971875477`; no se mezclaron PRs de release.
+- Vercel Production **Ready**, deployment `dpl_98pcQsDGDTvJrUaeZsfTY2fETdEj`,
+  publicado por la integración Git en https://yellow-airline-next.vercel.app/.
+  Deployment productivo anterior: `dpl_Gn3TC9LefxKbKV9xQfPjwcGTxLAX`; no se hizo rollback.
+- Smoke remoto real sin mocks en navegador aislado, `2026-12-12T12:04:44.673Z`:
+  portada nueva, cuatro destinos y ocho vuelos, mapa de 180 asientos por GET,
+  ES/EN, tema oscuro persistido, login/registro y aclaración contextual de pago.
+  Health HTTP 200 con writes/payments/settlements true; cero errores JS o recursos
+  estáticos fallidos y sin desbordamiento en 1440/390 px.
+- La comprobación remota bloqueaba cualquier método distinto de GET/HEAD/OPTIONS;
+  no se intentó ninguna escritura, registro, login ni compra. No acredita otra entrega
+  Stripe ni sustituye la aceptación sandbox histórica. La configuración de pagos se conserva.
+- La evidencia anterior corresponde al commit de código/pruebas `9b3fecf`; el commit
+  documental posterior solo consolida estos resultados.
+
+- Nueva dirección visual inspirada en la composición comercial de Vueling, con identidad
+  Yellow Airline propia: fotografía de portada, buscador blanco, titulares condensados,
+  destinos fotográficos, filas de vuelos, bloque Yellow Gold y navegación/footer nuevos.
+- Diseño extendido a acceso, registro, selección de pasajeros/asientos, reservas y estados
+  de compra. Fotografías WebP locales y variante móvil; fuentes Barlow Condensed y Source Sans 3.
+  Procedencia de imágenes en `web/public/images/README.md`; no se usan recursos de Vueling.
+- Presentación inicial clara; las preferencias guardadas, incluido el tema oscuro, se respetan.
+  Español/inglés, enlace para saltar al contenido, foco visible, menú móvil y movimiento reducido.
+- Retirado el banner global y el lenguaje «portfolio», «DEMO» y «modo de prueba» de los textos
+  visibles propios. Se mantiene una aclaración discreta sobre ausencia de cargos/documentos
+  válidos para viajar antes del pago y en el PDF, sin esas etiquetas.
+- Sin cambios en APIs, servicios, precios, autenticación, persistencia, configuración Stripe
+  o migraciones. Los filtros siguen siendo inmediatos, los trayectos de solo ida y los pasajeros
+  se seleccionan al reservar; no se han añadido funciones ni ofertas ficticias.
+- Validación local final: lint/build correctos, **21 unitarios y 16 E2E** superados,
+  `npm audit --omit=dev` sin vulnerabilidades y `git diff --check` sin errores.
+  E2E incluye filtros, fechas, selección de asientos, pago mockeado, PDF, idiomas,
+  tema persistido, teclado, errores y layouts de 320/390/768/1440 px.
+- Capturas locales de escritorio/móvil, tema oscuro, acceso y reservas revisadas con inventario
+  sintético interceptado en el navegador; sin errores JS ni desbordamiento horizontal en
+  las portadas de escritorio/móvil comprobadas. No es aceptación remota ni entrega Stripe real.
+- No se repitió integración PostgreSQL **local**: este cambio es de presentación, sin modificar
+  servicios de base de datos/pagos. Sí pasó después en el PostgreSQL aislado de CI.
+  La publicación no modificó datos, secretos ni ajustes de los proveedores.
+
 ## Limpieza del 2026-12-12 — estado más reciente
 
 - Primer push realizado en cinco commits: `c012795`, `eaf6c67`, `8fc57ae`, `baf74e0`,

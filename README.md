@@ -4,7 +4,7 @@ Aplicación full stack de **portfolio** para buscar vuelos, elegir pasajeros/asi
 simular una compra con Stripe y consultar reservas con PDF/QR.
 No es una aerolínea ni emite billetes reales.
 
-> **Estado al 2026-12-10:** demo publicada en la URL nueva, health 200, datos históricos
+> **Estado al 2026-12-12:** rediseño visual publicado en la URL nueva, health 200, datos históricos
 > respaldados/restaurados y compra sandbox real verificada con webhook/reenvío y PDF.
 > El código legacy ya está retirado; sus servicios permanecen pausados y desvinculados de Git
 > hasta que el usuario elimine los recursos exactos. Existe un backup portable actual restaurado
@@ -15,7 +15,8 @@ No es una aerolínea ni emite billetes reales.
 - **Demo pública:** https://yellow-airline-next.vercel.app/ — Next.js en Vercel,
   Prisma Postgres definitivo `yellow-airline-demo` (Free/París) y Stripe sandbox.
 - **Pagos:** demo sin cobros reales. La separación `APP_ENV=production` /
-  `STRIPE_MODE=test` está desplegada, con aviso explícito de demo y seis migraciones aplicadas.
+  `STRIPE_MODE=test` está desplegada y hay seis migraciones aplicadas. El rediseño visual retira
+  las etiquetas técnicas de la interfaz y conserva una aclaración contextual en pago y PDF.
 - **Datos antiguos:** 1 usuario, 8 vuelos y 1 reserva pagada conservados, con respaldo cifrado,
   restauración y huellas verificadas. Se añadieron 8 vuelos futuros y fixtures de aceptación.
 - **Legacy:** `client/` y `server/` se retiraron del repositorio activo; sus changelogs están en
@@ -105,6 +106,11 @@ lint/build y auditoría runtime sin vulnerabilidades.
 Los E2E siguen usando mocks; la evidencia remota real está separada en `docs/estado-actual.md`.
 CI declara PR y push a `main`. El primer push de consolidación pasó CI remota;
 ver `docs/estado-actual.md` para los resultados del push de limpieza.
+
+Tras el rediseño del 2026-12-12: **21 unitarios y 16 E2E locales**; la CI del commit
+`9b3fecf` también pasó **32 pruebas de integración**, lint/build y auditoría runtime.
+El diseño publicado se comprobó sin mocks mediante navegación de solo lectura;
+no se crearon usuarios ni compras en esa comprobación.
 
 ## Evolución y desarrollo asistido
 
